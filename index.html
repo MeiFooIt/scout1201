@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1201Hub</title>
-  <meta name="description" content="1201旅團員名冊管理、Excel無亂碼批量匯入、團員入旅年份靈活補充及Excel通告排程自動對應平台。" />
-  <meta property="og:title" content="1201Hub" />
-  <meta property="og:description" content="1201旅團員名冊管理、Excel無亂碼批量匯入、團員入旅年份靈活補充及Excel通告排程自動對應平台。" />
+  <title>香港童軍九龍第1201旅｜童軍及深資童軍進度管理平台</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Awesome 6 -->
@@ -15,10 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <!-- SheetJS (xlsx) for all Excel formats (.xlsx/.xls/.xlsm/.ods/.csv) & Vite bundled utils -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="/src/main.tsx"></script>
-  <!-- PDF.js for optional legacy PDF notice fallback -->
+  <!-- SheetJS (xlsx) for genuine Excel .xlsx/.xls/.csv import & export without garbled text -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- PDF.js for client-side PDF notice parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- Firebase Compat SDK (Free Spark Plan Cloud Sync) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -199,9 +195,6 @@
     let isApplyingRemoteSnapshot = false;
 
     function isFirebaseConfigured() {
-      if (typeof window !== 'undefined' && window.location.search.includes('localtest=1')) {
-        return false;
-      }
       return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
     }
 
@@ -228,7 +221,7 @@
             if (Array.isArray(remote.calendarEvents)) state.calendarEvents = remote.calendarEvents;
             if (Array.isArray(remote.trashMembers)) state.trashMembers = remote.trashMembers;
             try {
-              const { currentUser, pendingImportEvents, pendingNoticeMatrix, pendingBulkMembers, editingRankHistory, ...safeLocal } = state;
+              const { currentUser, pendingImportEvents, pendingBulkMembers, editingRankHistory, ...safeLocal } = state;
               localStorage.setItem(STORAGE_KEY, JSON.stringify(safeLocal));
             } catch (e) {}
             isApplyingRemoteSnapshot = false;
@@ -415,9 +408,29 @@
       '2030-12-26': '聖誕節後第一個周日'
     };
 
-    // Built-in 2026-2030 Hong Kong Public Holidays (avoid CORS error from external 1823 fetch on static hosts)
+    // Attempt background sync with HK Government 1823 Official Open Data API for future years
     async function syncOfficialHkHolidays() {
-      return;
+      try {
+        const res = await fetch('https://www.1823.gov.hk/common/ical/tc.json');
+        if (!res.ok) return;
+        const data = await res.json();
+        const events = data?.vcalendar?.[0]?.vevent || [];
+        let updated = false;
+        events.forEach(ev => {
+          const rawDate = Array.isArray(ev.dtstart) ? ev.dtstart[0] : '';
+          const summary = ev.summary || '';
+          if (rawDate && rawDate.length === 8 && summary) {
+            const key = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+            if (HK_PUBLIC_HOLIDAYS[key] !== summary) {
+              HK_PUBLIC_HOLIDAYS[key] = summary;
+              updated = true;
+            }
+          }
+        });
+        if (updated && state.activeTab === 'calendar') renderApp();
+      } catch (err) {
+        // Silently fall back to built-in 2026-2030 holiday data
+      }
     }
 
     const BADGE_DATA = {
@@ -1156,7 +1169,6 @@
         calTypeFilter: 'all',
         showHkHolidays: true,
         pendingImportEvents: [],
-        pendingNoticeMatrix: null,
         pendingBulkMembers: [],
         editingRankHistory: [],
         expandedBadgeItems: {},
@@ -1206,7 +1218,6 @@
             ...parsed,
             currentUser: sessionUser,
             pendingImportEvents: [],
-            pendingNoticeMatrix: null,
             pendingBulkMembers: [],
             editingRankHistory: [],
             expandedBadgeItems: {},
@@ -1226,7 +1237,7 @@
     function saveState() {
       try {
         // Never persist login session in localStorage so logout + F5 always stays logged out
-        const { currentUser, pendingImportEvents, pendingNoticeMatrix, pendingBulkMembers, editingRankHistory, ...toSave } = state;
+        const { currentUser, pendingImportEvents, pendingBulkMembers, editingRankHistory, ...toSave } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       } catch (err) {
         console.warn('LocalStorage save failed:', err);
@@ -1674,7 +1685,7 @@
                 </button>
                 ${state.currentUser.role === 'admin' ? `
                   <button onclick="openPdfImportModal()" class="px-4 py-2.5 rounded-xl bg-bgca-green hover:bg-bgca-greenDark text-white font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-                    <i class="fa-solid fa-file-excel"></i> 匯入 Excel 通告
+                    <i class="fa-solid fa-file-excel"></i> 匯入 Excel / 通告排程
                   </button>
                 ` : ''}
               </div>
@@ -1718,7 +1729,7 @@
                     <i class="fa-regular fa-newspaper"></i>
                   </div>
                   <div class="text-sm font-black text-slate-800">暫未有最新旅團通告</div>
-                  <p class="text-xs text-slate-500 mt-1">管理員登入後可發佈新通告，或透過「匯入 Excel 通告」以表格格式自動發佈並同步行事曆。</p>
+                  <p class="text-xs text-slate-500 mt-1">管理員登入後可發佈新通告，或透過「匯入 PDF / 文字通告」自動同步最新集會排程。</p>
                 </div>
               ` : sortedAnns.map(ann => {
                 const tagColors = {
@@ -1727,7 +1738,6 @@
                   '物資清單': 'bg-bgca-greenLight text-bgca-greenDark',
                   '考章貼士': 'bg-purple-50 text-purple-700'
                 };
-                const hasSchedule = Array.isArray(ann.scheduleItems) && ann.scheduleItems.length > 0;
                 return `
                   <article class="bg-white rounded-3xl border ${ann.pinned ? 'border-orange-200 ring-1 ring-orange-100' : 'border-slate-200'} p-5 shadow-sm hover:shadow-md transition">
                     <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
@@ -1736,47 +1746,9 @@
                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${tagColors[ann.tag] || 'bg-slate-100 text-slate-700'}">${escapeHtml(ann.tag)}</span>
                         <span class="text-xs font-semibold text-slate-400">${escapeHtml(ann.date)}・${escapeHtml(ann.author)}</span>
                       </div>
-                      ${hasSchedule ? `
-                        <button type="button" onclick="exportSingleAnnouncementXlsx('${ann.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-bgca-blueLight text-slate-600 hover:text-bgca-blue text-[11px] font-bold transition">
-                          <i class="fa-solid fa-file-excel mr-1"></i>匯出 Excel
-                        </button>
-                      ` : ''}
                     </div>
                     <h3 class="text-base sm:text-lg font-black text-slate-900 mb-2">${escapeHtml(ann.title)}</h3>
-                    ${hasSchedule ? `
-                      ${ann.replyDeadline ? `
-                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-bgca-orangeLight border border-orange-200 text-bgca-orangeDark text-xs font-extrabold mb-3">
-                          <i class="fa-regular fa-clock"></i> 交回回條截止日期：${escapeHtml(ann.replyDeadline)}
-                        </div>
-                      ` : ''}
-                      <div class="overflow-x-auto rounded-2xl border border-slate-200 mb-3">
-                        <table class="w-full text-left border-collapse text-xs">
-                          <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
-                              <th class="py-2.5 px-3 whitespace-nowrap">日期</th>
-                              <th class="py-2.5 px-3 whitespace-nowrap">星期</th>
-                              <th class="py-2.5 px-3 whitespace-nowrap">時間</th>
-                              <th class="py-2.5 px-3 whitespace-nowrap">地點</th>
-                              <th class="py-2.5 px-3 min-w-[180px]">內容</th>
-                            </tr>
-                          </thead>
-                          <tbody class="divide-y divide-slate-100">
-                            ${ann.scheduleItems.map(row => `
-                              <tr class="hover:bg-slate-50/70">
-                                <td class="py-2.5 px-3 font-bold text-bgca-blue whitespace-nowrap">${escapeHtml(row.dateText || row.isoDate || '')}</td>
-                                <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${escapeHtml(row.dayOfWeek || '—')}</td>
-                                <td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(row.time || '待定')}</td>
-                                <td class="py-2.5 px-3 text-slate-700 whitespace-nowrap">${escapeHtml(row.location || '待定')}</td>
-                                <td class="py-2.5 px-3 font-bold text-slate-900 leading-relaxed">${escapeHtml(row.content || '')}</td>
-                              </tr>
-                            `).join('')}
-                          </tbody>
-                        </table>
-                      </div>
-                      ${ann.remarks ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200 leading-relaxed whitespace-pre-line">${escapeHtml(ann.remarks)}</p>` : ''}
-                    ` : `
-                      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(ann.content)}</p>
-                    `}
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(ann.content)}</p>
                   </article>
                 `;
               }).join('')}
@@ -1798,7 +1770,7 @@
                   return `
                     <div class="p-3 rounded-2xl border ${meta.border} bg-slate-50/70">
                       <div class="flex items-center justify-between gap-2 mb-1">
-                        <span class="text-xs font-black text-slate-800">${formatDateShort(ev.date, ev.endDate)} (${ev.endDate ? `${getWeekdayZh(ev.date).replace('星期', '')}-${getWeekdayZh(ev.endDate).replace('星期', '')}` : getWeekdayZh(ev.date).replace('星期', '')})</span>
+                        <span class="text-xs font-black text-slate-800">${formatDateShort(ev.date, ev.endDate)} (${getWeekdayZh(ev.date).replace('星期', '')})</span>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${meta.badgeBg} ${meta.badgeText}">${meta.label}</span>
                       </div>
                       <div class="text-xs font-bold text-slate-900">${escapeHtml(ev.title)}</div>
@@ -1835,948 +1807,557 @@
     }
 
     // =========================================================================
-    // 7. VIEW 2: COMMON CALENDAR (MONTH + SCHEDULE LIST + PDF IMPORT + ICS)
+    // 8. EXCEL / ICS / PDF NOTICE SMART IMPORTER (STRUCTURED TABLE & CLEAN FORMAT)
     // =========================================================================
-    function renderCalendarView() {
-      const year = state.calYear;
-      const month = state.calMonth; // 0-indexed
-      const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-
-      const filteredEvents = state.calendarEvents
-        .filter(ev => state.calTypeFilter === 'all' || ev.type === state.calTypeFilter)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      return `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div>
-            <h2 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
-              <i class="fa-solid fa-calendar-days text-bgca-blue"></i> 1201 旅共同行事曆
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">自動同步最新通告排程，支援月曆檢視、清單檢視及一鍵加入手機日曆</p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button onclick="openCalendarSyncModal()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-bgca-blueLight hover:border-bgca-blue text-slate-700 hover:text-bgca-blue text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
-              <i class="fa-regular fa-calendar-plus"></i> 加入手機 / 電腦日曆
-            </button>
-            ${state.currentUser.role === 'admin' ? `
-              <button onclick="openAddEventModal()" class="px-3.5 py-2 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
-                <i class="fa-solid fa-plus"></i> 新增活動 / 特別日子
-              </button>
-              <button onclick="openPdfImportModal()" class="px-3.5 py-2 rounded-xl bg-bgca-orange hover:bg-bgca-orangeDark text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
-                <i class="fa-solid fa-file-excel"></i> 匯入 Excel 通告
-              </button>
-            ` : ''}
-          </div>
-        </div>
-
-        <!-- Toolbar: View Switcher, Quick Year/Month Jumps & Type Filters -->
-        <div class="w-full bg-white rounded-3xl border border-slate-200 p-4 shadow-sm mb-6 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-              <button onclick="setCalViewMode('month')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${state.calViewMode === 'month' ? 'bg-white text-bgca-blue shadow-xs' : 'text-slate-600'}">
-                <i class="fa-regular fa-calendar mr-1"></i>月曆視圖
-              </button>
-              <button onclick="setCalViewMode('list')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${state.calViewMode === 'list' ? 'bg-white text-bgca-blue shadow-xs' : 'text-slate-600'}">
-                <i class="fa-solid fa-list-ul mr-1"></i>通告排程表
-              </button>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold text-slate-400 mr-0.5">快速跳轉：</span>
-              <button onclick="jumpCalToday()" class="px-2.5 py-1.5 rounded-xl bg-bgca-blueLight text-bgca-blue hover:bg-bgca-blue hover:text-white text-xs font-extrabold transition">
-                回到本月
-              </button>
-              ${[2026, 2027, 2028, 2029, 2030].map(y => `
-                <button onclick="jumpCalYear(${y})" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition ${state.calYear === y ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-                  ${y}年
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[11px] font-bold text-slate-400">篩選類別：</span>
-              <button onclick="setCalTypeFilter('all')" class="px-2.5 py-1 rounded-full text-xs font-bold transition ${state.calTypeFilter === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">全部 (${state.calendarEvents.length})</button>
-              ${Object.entries(EVENT_TYPES).map(([k, v]) => `
-                <button onclick="setCalTypeFilter('${k}')" class="px-2.5 py-1 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${state.calTypeFilter === k ? 'ring-2 ring-offset-1 ring-slate-700 ' + v.badgeBg + ' ' + v.badgeText : v.badgeBg + ' ' + v.badgeText + ' opacity-80 hover:opacity-100'}">
-                  <span class="w-2 h-2 rounded-full ${v.dot}"></span>${v.label}
-                </button>
-              `).join('')}
-            </div>
-
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold cursor-pointer select-none">
-              <input type="checkbox" ${state.showHkHolidays !== false ? 'checked' : ''} onchange="state.showHkHolidays = this.checked; saveState(); renderApp();" class="accent-rose-600" />
-              <span>顯示香港公眾假期</span>
-              <a href="https://www.gov.hk/tc/about/abouthk/holiday/2027.htm" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="underline text-rose-500 hover:text-rose-700 ml-0.5" title="香港政府一站通官方公眾假期">GovHK</a>
-            </label>
-          </div>
-        </div>
-
-        ${state.calViewMode === 'month' ? renderMonthGrid(year, month, monthNames, filteredEvents) : renderScheduleTable(filteredEvents)}
-      `;
-    }
-
-    function renderMonthGrid(year, month, monthNames, events) {
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const cells = [];
-      for (let i = 0; i < firstDay; i++) cells.push(null);
-      for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-
-      return `
-        <div class="w-full bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
-            <button onclick="shiftCalMonth(-1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600">
-              <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <div class="text-center">
-              <h3 class="text-lg font-black text-slate-900">${year} 年 ${monthNames[month]}</h3>
-              ${state.showHkHolidays !== false ? `<div class="text-[10px] font-semibold text-rose-500 mt-0.5">紅字標示香港公眾假期（${year <= 2027 ? '香港政府一站通 GovHK 官方資料' : '按公眾假期條例預排，刊憲後自動同步'}）</div>` : ''}
-            </div>
-            <button onclick="shiftCalMonth(1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600">
-              <i class="fa-solid fa-chevron-right"></i>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-7 w-full border-b border-slate-100 bg-slate-50 text-center text-xs font-extrabold text-slate-500 py-2.5">
-            <div class="text-rose-500">日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-bgca-blue">六</div>
-          </div>
-
-          <div class="grid grid-cols-7 w-full divide-x divide-y divide-slate-100">
-            ${cells.map((day, idx) => {
-              if (!day) return '<div class="min-w-0 min-h-[88px] sm:min-h-[112px] bg-slate-50/40"></div>';
-              const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              const dayEvents = events.filter(ev => ev.date === dateKey || (ev.endDate && dateKey >= ev.date && dateKey <= ev.endDate));
-              const isSunday = idx % 7 === 0;
-              const hkHolidayName = state.showHkHolidays !== false ? HK_PUBLIC_HOLIDAYS[dateKey] : null;
-              const isAdmin = state.currentUser.role === 'admin';
-              return `
-                <div class="group relative min-w-0 min-h-[88px] sm:min-h-[112px] p-1.5 sm:p-2 transition ${hkHolidayName ? 'bg-rose-50/45 hover:bg-rose-50/75' : 'hover:bg-slate-50/80'}">
-                  <div class="flex items-center justify-between gap-1 mb-1">
-                    <span class="text-xs font-extrabold shrink-0 ${hkHolidayName || isSunday ? 'text-rose-600' : (dayEvents.length > 0 ? 'text-bgca-blue' : 'text-slate-400')}">${day}</span>
-                    <div class="flex items-center gap-1 min-w-0">
-                      ${hkHolidayName ? `<span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] sm:text-[10px] font-extrabold truncate leading-none" title="香港公眾假期：${escapeHtml(hkHolidayName)}">${escapeHtml(hkHolidayName)}</span>` : ''}
-                      ${isAdmin ? `
-                        <button onclick="openAddEventModal('${dateKey}')" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md bg-bgca-blueLight text-bgca-blue hover:bg-bgca-blue hover:text-white flex items-center justify-center text-[10px] transition shrink-0" title="於 ${dateKey} 新增活動或特別日子">
-                          <i class="fa-solid fa-plus"></i>
-                        </button>
-                      ` : ''}
-                    </div>
-                  </div>
-                  <div class="space-y-1">
-                    ${dayEvents.map(ev => {
-                      const meta = EVENT_TYPES[ev.type] || EVENT_TYPES.meeting;
-                      return `
-                        <button onclick="openEventDetailModal('${ev.id}')" class="w-full text-left px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold leading-tight truncate block ${meta.badgeBg} ${meta.badgeText} hover:brightness-95 transition" title="${escapeHtml(ev.title)}">
-                          ${escapeHtml(ev.title)}
-                        </button>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderScheduleTable(events) {
-      if (events.length === 0) {
-        return `
-          <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm text-xs text-slate-400">
-            暫時未有符合篩選條件嘅集會或活動排程。
-          </div>
-        `;
-      }
-      return `
-        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600">
-                  <th class="py-3.5 px-4 whitespace-nowrap">日期</th>
-                  <th class="py-3.5 px-4 whitespace-nowrap">類別</th>
-                  <th class="py-3.5 px-4">活動內容</th>
-                  <th class="py-3.5 px-4 whitespace-nowrap">時間</th>
-                  <th class="py-3.5 px-4 whitespace-nowrap">地點</th>
-                  <th class="py-3.5 px-4 text-right whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${events.map(ev => {
-                  const meta = EVENT_TYPES[ev.type] || EVENT_TYPES.meeting;
-                  const holidayName = state.showHkHolidays !== false ? HK_PUBLIC_HOLIDAYS[ev.date] : null;
-                  return `
-                    <tr class="hover:bg-slate-50/70 transition">
-                      <td class="py-3.5 px-4 whitespace-nowrap">
-                        <div class="font-mono font-extrabold text-slate-900">${ev.date}${ev.endDate ? ' ~ ' + ev.endDate.slice(5) : ''}</div>
-                        <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                          <span>${getWeekdayZh(ev.date)}</span>
-                          ${holidayName ? `<span class="px-1.5 py-0.2 rounded-md bg-rose-100 text-rose-700 font-bold text-[10px]">${escapeHtml(holidayName)}</span>` : ''}
-                        </div>
-                      </td>
-                      <td class="py-3.5 px-4 whitespace-nowrap">
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${meta.badgeBg} ${meta.badgeText}">${meta.label}</span>
-                      </td>
-                      <td class="py-3.5 px-4 font-bold text-slate-900">${escapeHtml(ev.title)}</td>
-                      <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(ev.time)}</td>
-                      <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(ev.location)}</td>
-                      <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button onclick="openEventDetailModal('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-bgca-blueLight hover:text-bgca-blue text-slate-600 text-xs font-bold transition">詳情</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    }
-
-    function setCalViewMode(mode) { state.calViewMode = mode; renderApp(); }
-    function setCalTypeFilter(type) { state.calTypeFilter = type; renderApp(); }
-    function jumpCalToday() {
-      const now = new Date();
-      state.calYear = now.getFullYear();
-      state.calMonth = now.getMonth();
-      renderApp();
-    }
-    function jumpCalYear(y) {
-      state.calYear = y;
-      renderApp();
-    }
-
-    function openAddEventModal(prefillDate = '') {
-      const defaultDate = prefillDate || new Date().toISOString().slice(0, 10);
-      openModal(`
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-black text-slate-900">手動新增活動 / 特別日子</h3>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-          <form onsubmit="saveNewCalendarEvent(event)" class="space-y-3.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">活動 / 特別日子名稱 *</label>
-              <input id="ev-title" required type="text" placeholder="例如：中心放年假、領袖會議、春季露營" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">開始日期 *</label>
-                <input id="ev-date" required type="date" value="${defaultDate}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">結束日期（單日留空）</label>
-                <input id="ev-enddate" type="date" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">時間</label>
-                <input id="ev-time" type="text" value="全日" placeholder="例如：全日 / 下午 2:30 - 4:30" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">地點（選填）</label>
-                <input id="ev-loc" type="text" value="—" placeholder="例如：美孚中心 / —" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">類別</label>
-              <select id="ev-type" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                <option value="special">特別日子 / 中心假期</option>
-                <option value="meeting">常規集會</option>
-                <option value="outdoor">戶外 / 宿營</option>
-                <option value="service">義工服務</option>
-                <option value="holiday">不用集會 / 假期</option>
-              </select>
-            </div>
-            <div class="flex justify-end gap-2 pt-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
-              <button type="submit" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-bgca-blue text-white">加入行事曆</button>
-            </div>
-          </form>
-        </div>
-      `);
-      setTimeout(() => document.getElementById('ev-title')?.focus(), 50);
-    }
-
-    function saveNewCalendarEvent(e) {
-      e.preventDefault();
-      state.calendarEvents.push({
-        id: 'ev_' + Date.now(),
-        date: document.getElementById('ev-date').value,
-        endDate: document.getElementById('ev-enddate').value || '',
-        time: document.getElementById('ev-time').value.trim() || '全日',
-        location: document.getElementById('ev-loc').value.trim() || '—',
-        title: document.getElementById('ev-title').value.trim(),
-        type: document.getElementById('ev-type').value
-      });
-      saveState();
-      closeModal();
-      showToast('已新增至共同行事曆！', 'success');
-      renderApp();
-    }
-
-    function shiftCalMonth(delta) {
-      let m = state.calMonth + delta;
-      let y = state.calYear;
-      if (m < 0) { m = 11; y--; }
-      if (m > 11) { m = 0; y++; }
-      state.calYear = y;
-      state.calMonth = m;
-      renderApp();
-    }
-
-    function openEventDetailModal(eventId) {
-      const ev = state.calendarEvents.find(x => x.id === eventId);
-      if (!ev) return;
-      const meta = EVENT_TYPES[ev.type] || EVENT_TYPES.meeting;
-      openModal(`
-        <div class="p-6">
-          <div class="flex items-start justify-between gap-3 mb-3">
-            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${meta.badgeBg} ${meta.badgeText}">${meta.label}</span>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-          <h3 class="text-lg font-black text-slate-900 mb-3">${escapeHtml(ev.title)}</h3>
-          <div class="space-y-2 text-sm text-slate-600 bg-slate-50 rounded-2xl p-4 border border-slate-200">
-            <div><i class="fa-regular fa-calendar mr-2 text-bgca-blue"></i><strong>日期：</strong>${ev.date}${ev.endDate ? ' 至 ' + ev.endDate : ''}（${getWeekdayZh(ev.date)}）</div>
-            <div><i class="fa-regular fa-clock mr-2 text-bgca-orange"></i><strong>時間：</strong>${escapeHtml(ev.time)}</div>
-            <div><i class="fa-solid fa-location-dot mr-2 text-bgca-green"></i><strong>地點：</strong>${escapeHtml(ev.location)}</div>
-          </div>
-          <div class="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <a href="${getGoogleCalendarUrl(ev)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-bgca-greenLight hover:bg-emerald-100 text-bgca-greenDark text-xs font-extrabold transition inline-flex items-center gap-1.5">
-              <i class="fa-brands fa-google"></i> 加入 Google 日曆
-            </a>
-            <div class="flex items-center gap-2 ml-auto">
-              ${state.currentUser.role === 'admin' ? `
-                <button onclick="deleteCalendarEvent('${ev.id}'); closeModal();" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">刪除此活動</button>
-              ` : ''}
-              <button onclick="closeModal()" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-bgca-blue text-white">關閉</button>
-            </div>
-          </div>
-        </div>
-      `, 'max-w-md');
-    }
-
-    function deleteCalendarEvent(eventId) {
-      state.calendarEvents = state.calendarEvents.filter(x => x.id !== eventId);
-      saveState();
-      showToast('已刪除該項行事曆活動', 'info');
-      renderApp();
-    }
-
-    function escapeICSText(str) {
-      return String(str || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/;/g, '\\;')
-        .replace(/,/g, '\\,')
-        .replace(/\r?\n/g, '\\n');
-    }
-
-    function buildICSContent(events) {
-      const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-      const lines = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//HK Scout 1201st//Schedule//ZH',
-        'CALSCALE:GREGORIAN',
-        'METHOD:PUBLISH',
-        'X-WR-CALNAME:香港童軍九龍第1201旅集會行事曆',
-        'X-WR-TIMEZONE:Asia/Hong_Kong'
-      ];
-      events.forEach(ev => {
-        const dtStart = ev.date.replace(/-/g, '');
-        const dtEndObj = new Date((ev.endDate || ev.date) + 'T00:00:00');
-        dtEndObj.setDate(dtEndObj.getDate() + 1);
-        const y = dtEndObj.getFullYear();
-        const m = String(dtEndObj.getMonth() + 1).padStart(2, '0');
-        const d = String(dtEndObj.getDate()).padStart(2, '0');
-        const dtEnd = `${y}${m}${d}`;
-
-        lines.push('BEGIN:VEVENT');
-        lines.push(`UID:${ev.id}@scout1201.hk`);
-        lines.push(`DTSTAMP:${nowStamp}`);
-        lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-        lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
-        lines.push(`SUMMARY:${escapeICSText('[1201旅] ' + ev.title)}`);
-        lines.push(`LOCATION:${escapeICSText(ev.location || '美孚中心')}`);
-        lines.push(`DESCRIPTION:${escapeICSText('時間：' + (ev.time || '待定'))}`);
-        lines.push('END:VEVENT');
-      });
-      lines.push('END:VCALENDAR');
-      return lines.join('\r\n');
-    }
-
-    function getGoogleCalendarUrl(ev) {
-      const dtStart = ev.date.replace(/-/g, '');
-      const dtEndObj = new Date((ev.endDate || ev.date) + 'T00:00:00');
-      dtEndObj.setDate(dtEndObj.getDate() + 1);
-      const dtEnd = `${dtEndObj.getFullYear()}${String(dtEndObj.getMonth() + 1).padStart(2, '0')}${String(dtEndObj.getDate()).padStart(2, '0')}`;
-      const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: `[1201旅] ${ev.title}`,
-        dates: `${dtStart}/${dtEnd}`,
-        location: ev.location || '',
-        details: `時間：${ev.time || ''}\n香港童軍九龍第1201旅`
-      });
-      return `https://calendar.google.com/calendar/render?${params.toString()}`;
-    }
-
-    function openCalendarSyncModal() {
-      const canShareFiles = Boolean(navigator.canShare);
-      openModal(`
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
-              <i class="fa-regular fa-calendar-plus text-bgca-blue"></i> 加入手機 / 電腦日曆
-            </h3>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-          <p class="text-xs text-slate-500 mb-4">請按你使用的裝置選擇以下方式，將全部 <strong>${state.calendarEvents.length} 項</strong> 1201 旅集會及活動一次過加入日曆：</p>
-
-          <div class="space-y-2.5">
-            <button onclick="openICSForAppleIOS()" class="w-full p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-left flex items-center justify-between gap-3 shadow-sm transition">
-              <div class="flex items-center gap-3">
-                <i class="fa-brands fa-apple text-xl w-6 text-center"></i>
-                <div>
-                  <div class="text-xs sm:text-sm font-extrabold">iPhone / iPad 直接加入 Apple 日曆</div>
-                  <div class="text-[11px] text-slate-300">建議使用 Safari 開啟，會直接彈出「全部加入日曆」</div>
-                </div>
-              </div>
-              <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
-            </button>
-
-            ${canShareFiles ? `
-              <button onclick="shareICSFile()" class="w-full p-3.5 rounded-2xl bg-bgca-blueLight hover:bg-sky-100 text-bgca-blue border border-blue-200 text-left flex items-center justify-between gap-3 transition">
-                <div class="flex items-center gap-3">
-                  <i class="fa-solid fa-arrow-up-from-bracket text-lg w-6 text-center"></i>
-                  <div>
-                    <div class="text-xs sm:text-sm font-extrabold">透過手機分享選單加入日曆（iOS / Android）</div>
-                    <div class="text-[11px] text-slate-600">如使用 Chrome 或 WhatsApp 內置瀏覽器，按此再揀「日曆」</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-chevron-right text-xs"></i>
-              </button>
-            ` : ''}
-
-            <button onclick="downloadICSFile()" class="w-full p-3.5 rounded-2xl bg-bgca-greenLight hover:bg-emerald-100 text-bgca-greenDark border border-emerald-200 text-left flex items-center justify-between gap-3 transition">
-              <div class="flex items-center gap-3">
-                <i class="fa-solid fa-download text-lg w-6 text-center"></i>
-                <div>
-                  <div class="text-xs sm:text-sm font-extrabold">下載通用日曆檔 (.ics)（Mac / Windows / Android）</div>
-                  <div class="text-[11px] text-slate-600">下載後雙擊開啟，或於 Google 日曆設定內「匯入」</div>
-                </div>
-              </div>
-              <i class="fa-solid fa-chevron-right text-xs"></i>
-            </button>
-          </div>
-
-          <div class="mt-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 leading-relaxed">
-            <i class="fa-solid fa-lightbulb text-bgca-orange mr-1"></i>
-            小貼士：如只想加入<strong>單一個活動</strong>到 Google 日曆，可以直接在月曆點擊該活動，再按「加入 Google 日曆」！
-          </div>
-        </div>
-      `, 'max-w-md');
-    }
-
-    function openICSForAppleIOS() {
-      const ics = buildICSContent(state.calendarEvents);
-      const dataUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
-      window.location.href = dataUrl;
-      showToast('正在開啟日曆匯入畫面（如未彈出可試按「手機分享選單」）', 'info');
-    }
-
-    async function shareICSFile() {
-      try {
-        const ics = buildICSContent(state.calendarEvents);
-        const file = new File([ics], 'scout_1201_schedule.ics', { type: 'text/calendar;charset=utf-8' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: '香港童軍九龍第1201旅集會行事曆'
-          });
-          showToast('請於分享選單中選擇「日曆」即可加入！', 'success');
-          return;
-        }
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-      downloadICSFile();
-    }
-
-    function downloadICSFile() {
-      const ics = buildICSContent(state.calendarEvents);
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'scout_1201_schedule.ics';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('已下載日曆檔 (scout_1201_schedule.ics)！', 'success');
-    }
-
-    // =========================================================================
-    // 8. STRUCTURED EXCEL NOTICE IMPORTER (MATCHES OFFICIAL 日期 | 星期 | 時間/地點 | 內容)
-    // =========================================================================
-    function getStandaloneTextDecoder(buffer) {
-      if (window.Scout1201Utils?.decodeTextBufferSafely) {
-        return window.Scout1201Utils.decodeTextBufferSafely(buffer);
-      }
-      const bytes = new Uint8Array(buffer);
-      if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-        return { text: new TextDecoder('utf-8').decode(bytes.subarray(3)), encoding: 'UTF-8 (BOM)' };
-      }
-      if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-        return { text: new TextDecoder('utf-16le').decode(bytes.subarray(2)), encoding: 'UTF-16LE' };
-      }
-      if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-        return { text: new TextDecoder('utf-16be').decode(bytes.subarray(2)), encoding: 'UTF-16BE' };
-      }
-      try {
-        return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'UTF-8' };
-      } catch {
-        try {
-          const big5 = new TextDecoder('big5', { fatal: false }).decode(bytes);
-          return { text: big5, encoding: 'Big5 / CP950' };
-        } catch {
-          return { text: new TextDecoder('utf-8', { fatal: false }).decode(bytes), encoding: 'UTF-8 (Fallback)' };
-        }
-      }
-    }
-
-    function readSpreadsheetBufferUniversal(buffer, fileName) {
-      if (window.Scout1201Utils?.extractSpreadsheetMatrix) {
-        return window.Scout1201Utils.extractSpreadsheetMatrix(buffer, fileName);
-      }
-      const bytes = new Uint8Array(buffer);
-      const lower = (fileName || '').toLowerCase();
-      const isBin = /\.(xlsx|xls|xlsm|xlsb|ods)$/.test(lower) ||
-        (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) ||
-        (bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf);
-      if (isBin && window.XLSX) {
-        const wb = window.XLSX.read(bytes, { type: 'array', cellDates: false });
-        const sheetName = wb.SheetNames[0];
-        const sheet = wb.Sheets[sheetName];
-        const rawRows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
-        const rows = rawRows.map(r => r.map(c => String(c ?? '').trim())).filter(r => r.some(Boolean));
-        return { rows, detectedFormat: lower.split('.').pop()?.toUpperCase() || 'EXCEL', detectedEncoding: 'Unicode (原生 Excel)' };
-      }
-      const { text, encoding } = getStandaloneTextDecoder(buffer);
-      const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(Boolean);
-      const sep = (lines[0] || '').includes('\t') ? '\t' : ',';
-      const rows = lines.map(l => sep === '\t' ? l.split('\t').map(c => c.trim()) : parseCsvLine(l));
-      return { rows, detectedFormat: 'CSV/TSV', detectedEncoding: encoding };
-    }
-
-    function classifyNoticeEventType(title, timeText) {
-      const combined = `${title || ''} ${timeText || ''}`;
-      if (/不用集會|假期|休息|考試/.test(combined)) return 'holiday';
-      if (/露營|宿營|行山|遠足|郊野/.test(combined)) return 'outdoor';
-      if (/服務|義工|探訪|馬拉松|賣旗/.test(combined)) return 'service';
-      if (/典禮|特別|中心假期/.test(combined)) return 'special';
-      return 'meeting';
-    }
-
-    function downloadNoticeTemplateXlsx() {
-      if (window.Scout1201Utils?.createNoticeTemplateWorkbook && window.Scout1201Utils?.triggerUint8ArrayDownload) {
-        const data = window.Scout1201Utils.createNoticeTemplateWorkbook();
-        window.Scout1201Utils.triggerUint8ArrayDownload(
-          data,
-          '1201旅_通告排程範本.xlsx',
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        );
-        showToast('已下載通告 Excel 範本 (1201旅_通告排程範本.xlsx)', 'success');
-        return;
-      }
-      if (!window.XLSX) {
-        showToast('Excel 引擎載入中，請稍後再試', 'warning');
-        return;
-      }
-      const headers = ['日期', '', '時間/地點', '內容'];
-      const rows = [
-        ['6/3/2027', '星期六', '14:30 - 17:00 / 學校有蓋操場', '常規集會：營藝繩結複習及背囊執拾示範'],
-        ['13-14/3/2027', '', '09:00（首日）- 16:00（次日） / 西貢麥理浩夫人度假村', '1201旅春季兩日一夜露營及原野烹飪考核'],
-        ['27/3/2027', '', '14:30 - 17:00 / 旅部活動室', '常規集會：童軍探索獎章進度檢討及步操練習']
-      ];
-      const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
-      ws['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 36 }, { wch: 46 }];
-      const wb = window.XLSX.utils.book_new();
-      window.XLSX.utils.book_append_sheet(wb, ws, '通告排程表');
-      window.XLSX.writeFile(wb, '1201旅_通告排程範本.xlsx');
-      showToast('已下載通告 Excel 範本 (1201旅_通告排程範本.xlsx)', 'success');
-    }
-
-    function exportSingleAnnouncementXlsx(annId) {
-      const ann = state.announcements.find(a => a.id === annId);
-      if (!ann || !Array.isArray(ann.scheduleItems) || ann.scheduleItems.length === 0) return;
-      if (window.Scout1201Utils?.exportNoticeToXlsx && window.Scout1201Utils?.triggerUint8ArrayDownload) {
-        const bytes = window.Scout1201Utils.exportNoticeToXlsx({
-          id: ann.id,
-          title: ann.title,
-          replyDeadline: ann.replyDeadline || '',
-          publishedAt: ann.date || '',
-          isPublishedOnHome: true,
-          remarks: ann.remarks || '',
-          items: ann.scheduleItems
-        });
-        window.Scout1201Utils.triggerUint8ArrayDownload(
-          bytes,
-          `${ann.title.slice(0, 24)}_排程表.xlsx`,
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        );
-        showToast('已匯出通告排程 Excel', 'success');
-      }
-    }
-
     function openPdfImportModal() {
       state.pendingImportEvents = [];
-      state.pendingNoticeMatrix = null;
       openModal(`
         <div class="p-6 max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-file-excel text-bgca-green"></i> 匯入 Excel 通告排程表
+                <i class="fa-solid fa-file-excel text-bgca-green"></i> 匯入通告排程（Excel / ICS / PDF）
               </h3>
-              <p class="text-xs text-slate-500 mt-0.5">對應正式通告格式（日期｜星期｜時間/地點｜內容），自動拆分時間與地點並以整齊表格發佈</p>
+              <p class="text-xs text-slate-500 mt-0.5">自動對應「日期、時間、地點、內容」，整齊排版發佈至首頁通告並同步更新共同行事曆</p>
             </div>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-xmark"></i></button>
           </div>
 
           <div class="space-y-4">
-            <div class="p-4 rounded-2xl border-2 border-dashed border-bgca-blue/40 bg-bgca-blueLight/40 text-center">
-              <div class="flex flex-wrap items-center justify-center gap-2">
-                <button type="button" onclick="downloadNoticeTemplateXlsx()" class="px-3.5 py-2.5 rounded-xl bg-white border border-emerald-200 hover:bg-bgca-greenLight text-bgca-greenDark text-xs font-extrabold shadow-xs transition">
-                  <i class="fa-solid fa-download mr-1.5"></i>下載通告 Excel 範本 (.xlsx)
-                </button>
-                <input id="notice-excel-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.csv,.tsv" onchange="handleNoticeExcelUpload(event)" class="hidden" />
-                <label for="notice-excel-input" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-sm transition">
-                  <i class="fa-solid fa-file-excel"></i> 選擇通告 Excel 檔案
+            <!-- Step 1 & Upload Box -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" onclick="downloadNoticeExcelTemplate()" class="p-3.5 rounded-2xl border border-emerald-200 bg-bgca-greenLight/60 hover:bg-bgca-greenLight text-left transition">
+                <div class="text-xs font-black text-bgca-greenDark flex items-center gap-1.5">
+                  <i class="fa-solid fa-file-arrow-down"></i> 下載通告 Excel 範本 (.xlsx)
+                </div>
+                <div class="text-[11px] text-slate-600 mt-1">對齊 1201 旅「日期｜星期｜時間/地點｜內容」格式，用 Excel 填好即上載</div>
+              </button>
+
+              <div class="p-3.5 rounded-2xl border-2 border-dashed border-bgca-blue/40 bg-bgca-blueLight/40 flex flex-col justify-center items-start">
+                <input id="notice-file-input" type="file" accept=".xlsx,.xls,.csv,.ics,.pdf" onchange="handleNoticeFileUpload(event)" class="hidden" />
+                <label for="notice-file-input" class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-sm transition">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> 選擇通告 Excel (.xlsx) / .ics / .pdf
                 </label>
-                <button type="button" onclick="loadSampleNoticeText()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
-                  載入 3 月露營示範 Excel 試玩
-                </button>
+                <p id="pdf-status-text" class="text-[11px] text-slate-500 mt-1.5">支援直接上載你哋份通告 Excel 表或行事曆檔</p>
               </div>
-              <p id="pdf-status-text" class="text-[11px] text-slate-500 mt-2.5">支援 .xlsx / .xls / .ods / .csv（含「日期」「（空白或星期）」「時間/地點」「內容」四欄格式）或貼上 Excel 表格內容</p>
             </div>
 
+            <!-- Notice Metadata -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">通告標題</label>
-                <input id="imp-title" type="text" value="【2027年3月 - 4月】1201 旅集會及露營通告" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" />
+                <label class="block text-xs font-bold text-slate-700 mb-1">首頁通告標題</label>
+                <input id="imp-title" type="text" value="【最新集會通告】1201 旅集會及活動時間表" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">交回回條截止日期（選填）</label>
-                <input id="imp-deadline" type="text" placeholder="例如：2027年3月5日" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+                <input id="imp-deadline" type="text" placeholder="例如：2026年11月5日" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
               </div>
             </div>
 
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="block text-xs font-bold text-slate-700">或直接從 Excel 複製貼上表格文字（自動識別 Tab / 逗號分欄）</label>
-              </div>
-              <textarea id="imp-raw-text" rows="2" placeholder="直接喺 Excel 框選「日期 / 星期 / 時間/地點 / 內容」複製貼上於此..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"></textarea>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">附加備註（選填，將顯示於通告表格下方）</label>
-              <input id="imp-remarks" type="text" placeholder="例如：請隊員穿著整齊童軍制服準時出席，如未能出席請預早請假。" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input id="imp-create-ann" type="checkbox" checked class="accent-bgca-orange" />
-                同時於首頁以整齊排程表發佈最新通告
-              </label>
-              <button type="button" onclick="parseNoticeText()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-table-columns mr-1.5"></i>解析貼上表格
-              </button>
-            </div>
-
-            <div id="imp-preview-area" class="hidden space-y-3 pt-3 border-t border-slate-200">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span id="imp-preview-count" class="text-xs font-extrabold text-bgca-greenDark"></span>
-                <span id="imp-format-badge" class="px-2.5 py-0.5 rounded-full bg-bgca-blueLight text-bgca-blue text-[11px] font-bold hidden"></span>
-              </div>
-
-              <!-- Column Mapping Override Controls -->
-              <div id="imp-col-mapping" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                <div class="text-[11px] font-extrabold text-slate-700 mb-2"><i class="fa-solid fa-sliders mr-1 text-bgca-blue"></i>欄位對應調整（如自動辨識有偏差可手動微調）：</div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-0.5">日期欄</label>
-                    <select id="map-date-col" onchange="reapplyNoticeMapping()" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1"></select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-0.5">星期欄（可無）</label>
-                    <select id="map-day-col" onchange="reapplyNoticeMapping()" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1"></select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-0.5">時間/地點合欄</label>
-                    <select id="map-timeloc-col" onchange="reapplyNoticeMapping()" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1"></select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-0.5">內容欄</label>
-                    <select id="map-content-col" onchange="reapplyNoticeMapping()" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1"></select>
-                  </div>
+            <!-- Collapsible Manual Paste Fallback -->
+            <details class="rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+              <summary class="text-xs font-bold text-slate-600 cursor-pointer select-none">
+                或者：直接貼上文字／從 Excel 複製格仔貼上解析
+              </summary>
+              <div class="mt-2.5 space-y-2">
+                <textarea id="imp-raw-text" rows="4" placeholder="可直接喺 Excel 選取「日期、時間/地點、內容」複製貼上嚟，例如：&#10;7/11/2026&#9;六&#9;下午2:30-4:30 地點:美孚中心&#9;新訓練綱要介紹+迎新活動" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"></textarea>
+                <div class="flex justify-end">
+                  <button type="button" onclick="parseNoticeText()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>解析貼上文字
+                  </button>
                 </div>
               </div>
+            </details>
 
-              <div class="overflow-x-auto rounded-2xl border border-slate-200 max-h-48 overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="imp-create-ann" type="checkbox" checked class="accent-bgca-orange" />
+                同時於首頁發佈整齊排版嘅最新通告
+              </label>
+            </div>
+
+            <!-- Structured Editable Preview Table -->
+            <div id="imp-preview-area" class="hidden space-y-3 pt-3 border-t border-slate-200">
+              <div class="flex items-center justify-between">
+                <span id="imp-preview-count" class="text-xs font-extrabold text-bgca-greenDark"></span>
+                <span class="text-[11px] text-slate-400">可於下方直接微調字眼或刪除唔需要嘅列</span>
+              </div>
+              <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white max-h-64 overflow-y-auto">
                 <table class="w-full text-left border-collapse text-xs">
-                  <thead class="sticky top-0 bg-slate-100 z-10">
-                    <tr class="border-b border-slate-200 text-slate-700 font-extrabold">
-                      <th class="py-2 px-2.5 whitespace-nowrap">日期</th>
-                      <th class="py-2 px-2.5 whitespace-nowrap">星期</th>
-                      <th class="py-2 px-2.5 whitespace-nowrap">時間</th>
-                      <th class="py-2 px-2.5 whitespace-nowrap">地點</th>
-                      <th class="py-2 px-2.5 min-w-[160px]">內容</th>
-                      <th class="py-2 px-2.5 whitespace-nowrap">活動分類</th>
+                  <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 sticky top-0 z-10">
+                    <tr>
+                      <th class="py-2 px-2.5">開始日期</th>
+                      <th class="py-2 px-2.5">時間</th>
+                      <th class="py-2 px-2.5">地點</th>
+                      <th class="py-2 px-2.5 min-w-[160px]">活動內容</th>
+                      <th class="py-2 px-2.5">類別</th>
+                      <th class="py-2 px-2 text-center">刪</th>
                     </tr>
                   </thead>
-                  <tbody id="imp-preview-list" class="divide-y divide-slate-100 bg-white"></tbody>
+                  <tbody id="imp-preview-tbody" class="divide-y divide-slate-100"></tbody>
                 </table>
               </div>
-
               <div class="flex justify-end gap-2 pt-1">
                 <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
-                <button type="button" onclick="confirmImportNotice()" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-bgca-green hover:bg-bgca-greenDark text-white shadow-sm">
-                  <i class="fa-solid fa-check mr-1"></i>確認匯入並發佈排程表
+                <button type="button" onclick="confirmImportNotice()" class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-bgca-green hover:bg-bgca-greenDark text-white shadow-sm">
+                  <i class="fa-solid fa-check mr-1"></i>確認匯入並同步行事曆
                 </button>
               </div>
             </div>
           </div>
         </div>
-      `, 'max-w-4xl');
+      `, 'max-w-3xl');
     }
 
-    function renderNoticePreviewTable(items, detectedFormatLabel) {
-      state.pendingImportEvents = items.map((it, idx) => ({
-        id: it.id || `imp_${Date.now()}_${idx}`,
-        dateText: it.dateText || '',
-        date: it.isoDate || new Date().toISOString().slice(0, 10),
-        endDate: it.endIsoDate || '',
-        dayOfWeek: it.dayOfWeek || '—',
-        time: it.time || '待定',
-        location: it.location || '待定',
-        title: it.content || '旅團集會活動',
-        type: classifyNoticeEventType(it.content, it.time)
-      }));
+    function downloadNoticeExcelTemplate() {
+      if (!window.XLSX) {
+        showToast('Excel 引擎載入中，請稍後再試', 'warning');
+        return;
+      }
+      const rows = [
+        ['日期', '星期', '時間/地點', '內容'],
+        ['7/11/2026', '六', '下午2:30-4:30 地點:美孚中心', '新訓練綱要介紹 + 迎新活動'],
+        ['14/11/2026', '六', '下午2:30-4:30 地點:美孚中心', '專章考驗 + 會員章'],
+        ['21-22/11/2026', '六、日', '下午2:30-翌日4:30 地點:美孚中心集合', '兩日一夜 - 青年宿營'],
+        ['28/11/2026', '六', '', '領袖視察 - 不用集會'],
+        ['5/12/2026', '六', '早上9:00-下午5:00 地點:朗屏站出發', '雞公嶺行山 / 4星路線']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 16 }, { wch: 8 }, { wch: 30 }, { wch: 38 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '集會通告排程');
+      XLSX.writeFile(wb, '1201旅_通告排程匯入範本.xlsx');
+      showToast('已下載通告 Excel 範本 (.xlsx)！', 'success');
+    }
 
+    function classifyEventTypeByTitle(title) {
+      if (/不用集會|假期|休息|考試/.test(title)) return 'holiday';
+      if (/露營|宿營|行山|遠足|郊野/.test(title)) return 'outdoor';
+      if (/服務|義工|探訪|馬拉松|賣旗/.test(title)) return 'service';
+      return 'meeting';
+    }
+
+    function parseFlexibleNoticeDate(rawVal) {
+      if (rawVal === null || rawVal === undefined || rawVal === '') return null;
+      // Handle Excel numeric serial date
+      if (typeof rawVal === 'number' && rawVal > 35000 && rawVal < 65000) {
+        const utcDays = Math.floor(rawVal - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return { date: `${y}-${m}-${day}`, endDate: '' };
+      }
+      const str = String(rawVal).trim();
+      // Format: 2026-11-07 or 2026/11/07
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s*[~至-]\s*(?:(\d{4})[-/])?(?:(\d{1,2})[-/])?(\d{1,2}))?/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const m = String(isoMatch[2]).padStart(2, '0');
+        const d1 = String(isoMatch[3]).padStart(2, '0');
+        let endDate = '';
+        if (isoMatch[6]) {
+          const ey = isoMatch[4] || y;
+          const em = isoMatch[5] ? String(isoMatch[5]).padStart(2, '0') : m;
+          const ed = String(isoMatch[6]).padStart(2, '0');
+          endDate = `${ey}-${em}-${ed}`;
+        }
+        return { date: `${y}-${m}-${d1}`, endDate };
+      }
+      // Format: 7/11/2026 or 21-22/11/2026 or 7/11/26
+      const hkMatch = str.match(/(\d{1,2})(?:\s*[-–~至]\s*(\d{1,2}))?\/(\d{1,2})\/(\d{2,4})/);
+      if (hkMatch) {
+        const d1 = String(hkMatch[1]).padStart(2, '0');
+        const d2 = hkMatch[2] ? String(hkMatch[2]).padStart(2, '0') : '';
+        const m = String(hkMatch[3]).padStart(2, '0');
+        const yrRaw = hkMatch[4];
+        const y = yrRaw.length === 2 ? '20' + yrRaw : yrRaw;
+        return { date: `${y}-${m}-${d1}`, endDate: d2 ? `${y}-${m}-${d2}` : '' };
+      }
+      return null;
+    }
+
+    function splitTimeAndLocation(rawCombined, isNoMeeting = false) {
+      const clean = String(rawCombined || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!clean) {
+        return {
+          time: isNoMeeting ? '全日' : '下午 2:30 - 4:30',
+          location: isNoMeeting ? '—' : '美孚中心'
+        };
+      }
+      let location = '';
+      let timePart = clean;
+      const locMatch = clean.match(/地點\s*[:：]\s*(.+)$/);
+      if (locMatch) {
+        location = locMatch[1].trim();
+        timePart = clean.slice(0, locMatch.index).trim();
+      } else if (clean.includes('/')) {
+        const parts = clean.split('/').map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 2 && /\d/.test(parts[0])) {
+          timePart = parts[0];
+          location = parts.slice(1).join(' / ');
+        }
+      }
+      if (!timePart) timePart = isNoMeeting ? '全日' : '下午 2:30 - 4:30';
+      if (!location) location = isNoMeeting ? '—' : '美孚中心';
+      return { time: timePart, location };
+    }
+
+    function decodeSmartCsvBuffer(arrayBuffer) {
+      try {
+        const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+        return utf8Decoder.decode(arrayBuffer).replace(/^\uFEFF/, '');
+      } catch (e) {
+        try {
+          const big5Decoder = new TextDecoder('big5');
+          return big5Decoder.decode(arrayBuffer);
+        } catch (e2) {
+          return new TextDecoder('utf-8').decode(arrayBuffer);
+        }
+      }
+    }
+
+    function parseIcsToNoticeEvents(icsText) {
+      const blocks = String(icsText || '').split('BEGIN:VEVENT').slice(1);
+      const list = [];
+      blocks.forEach((blk, idx) => {
+        const getField = (key) => {
+          const m = blk.match(new RegExp(`^${key}(?:;[^:]*)?:(.*)$`, 'm'));
+          return m ? m[1].trim().replace(/\\n/g, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';') : '';
+        };
+        const dtStartRaw = getField('DTSTART').slice(0, 8);
+        const dtEndRaw = getField('DTEND').slice(0, 8);
+        if (dtStartRaw.length !== 8) return;
+        const date = `${dtStartRaw.slice(0, 4)}-${dtStartRaw.slice(4, 6)}-${dtStartRaw.slice(6, 8)}`;
+        let endDate = '';
+        if (dtEndRaw.length === 8 && dtEndRaw > dtStartRaw) {
+          // Standard ICS exclusive DTEND vs inclusive DTEND check
+          const sObj = new Date(date + 'T00:00:00');
+          const eObj = new Date(`${dtEndRaw.slice(0, 4)}-${dtEndRaw.slice(4, 6)}-${dtEndRaw.slice(6, 8)}T00:00:00`);
+          const diffDays = Math.round((eObj - sObj) / 86400000);
+          if (diffDays > 1) {
+            eObj.setDate(eObj.getDate() - 1);
+            endDate = `${eObj.getFullYear()}-${String(eObj.getMonth() + 1).padStart(2, '0')}-${String(eObj.getDate()).padStart(2, '0')}`;
+          } else if (diffDays === 1 && /兩日一夜|宿營|露營/.test(getField('SUMMARY'))) {
+            endDate = `${dtEndRaw.slice(0, 4)}-${dtEndRaw.slice(4, 6)}-${dtEndRaw.slice(6, 8)}`;
+          }
+        }
+        const title = getField('SUMMARY').replace(/^\[1201旅\]\s*/, '').trim() || '旅團活動';
+        const location = getField('LOCATION') || '美孚中心';
+        const desc = getField('DESCRIPTION').replace(/^時間[:：]\s*/, '').trim() || '下午 2:30 - 4:30';
+        list.push({
+          id: `imp_ics_${Date.now()}_${idx}`,
+          date,
+          endDate,
+          time: desc,
+          location,
+          title,
+          type: classifyEventTypeByTitle(title)
+        });
+      });
+      return list;
+    }
+
+    function parseSheetRowsToEvents(aoa) {
+      const parsed = [];
+      let dateCol = -1, timeLocCol = -1, timeCol = -1, locCol = -1, contentCol = -1;
+
+      for (let r = 0; r < aoa.length; r++) {
+        const row = (aoa[r] || []).map(c => (c === null || c === undefined ? '' : c));
+        const rowTexts = row.map(c => String(c).trim());
+
+        // Auto-detect header row (e.g. 日期 | 星期 | 時間/地點 | 內容)
+        if (dateCol === -1) {
+          const dIdx = rowTexts.findIndex(t => /^日期$/.test(t) || t.includes('日期'));
+          const cIdx = rowTexts.findIndex(t => t.includes('內容') || t.includes('活動'));
+          if (dIdx !== -1 && cIdx !== -1) {
+            dateCol = dIdx;
+            contentCol = cIdx;
+            timeLocCol = rowTexts.findIndex(t => t.includes('時間') && t.includes('地點'));
+            if (timeLocCol === -1) {
+              timeCol = rowTexts.findIndex(t => t.includes('時間'));
+              locCol = rowTexts.findIndex(t => t.includes('地點'));
+            }
+            continue;
+          }
+        }
+
+        // Check for reply deadline line in notice sheet
+        const joinedLine = rowTexts.join(' ');
+        const dlMatch = joinedLine.match(/請於\s*([0-9年月日/\s]+)\s*前/);
+        if (dlMatch && document.getElementById('imp-deadline') && !document.getElementById('imp-deadline').value) {
+          document.getElementById('imp-deadline').value = dlMatch[1].trim();
+        }
+        if (joinedLine.includes('出席回條') && document.getElementById('imp-title')) {
+          const titleM = joinedLine.match(/【([^】]+)】/);
+          if (titleM) {
+            document.getElementById('imp-title').value = `【${titleM[1].replace('出席回條', '集會通告')}】1201 旅集會及活動排程`;
+          }
+        }
+
+        // Extract date cell (either detected column or scan row)
+        let dCellIdx = dateCol !== -1 ? dateCol : row.findIndex(c => parseFlexibleNoticeDate(c) !== null);
+        if (dCellIdx === -1) continue;
+
+        const rawDateCell = row[dCellIdx];
+        // Handle multi-line merged cell if multiple dates were typed in one cell
+        const dateLines = typeof rawDateCell === 'string' && rawDateCell.includes('\n')
+          ? rawDateCell.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+          : [rawDateCell];
+
+        const rawContentCell = contentCol !== -1 ? String(row[contentCol] || '') : rowTexts.slice(dCellIdx + 1).join(' ');
+        const contentLines = rawContentCell.includes('\n') && dateLines.length > 1
+          ? rawContentCell.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+          : [rawContentCell.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim()];
+
+        const rawTimeLocCell = timeLocCol !== -1
+          ? String(row[timeLocCol] || '')
+          : (timeCol !== -1 || locCol !== -1)
+            ? `${timeCol !== -1 ? row[timeCol] || '' : ''} ${locCol !== -1 && row[locCol] ? '地點:' + row[locCol] : ''}`
+            : '';
+        const timeLocLines = rawTimeLocCell.includes('\n') && dateLines.length > 1
+          ? rawTimeLocCell.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+          : [rawTimeLocCell];
+
+        dateLines.forEach((dItem, subIdx) => {
+          const dParsed = parseFlexibleNoticeDate(dItem);
+          if (!dParsed) return;
+          let title = (contentLines[subIdx] || contentLines[0] || '').trim();
+          title = title.replace(/出席|缺席請列明原因/g, '').trim();
+          if (!title) title = '常規集會 / 待定';
+          const isNoMeeting = /不用集會|假期/.test(title);
+          const tlRaw = timeLocLines[subIdx] || timeLocLines[0] || '';
+          const { time, location } = splitTimeAndLocation(tlRaw, isNoMeeting);
+
+          parsed.push({
+            id: `imp_${Date.now()}_${r}_${subIdx}`,
+            date: dParsed.date,
+            endDate: dParsed.endDate,
+            time,
+            location,
+            title,
+            type: classifyEventTypeByTitle(title)
+          });
+        });
+      }
+      return parsed;
+    }
+
+    async function handleNoticeFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById('pdf-status-text');
+      const ext = file.name.split('.').pop().toLowerCase();
+      statusEl.textContent = `正在解析 ${file.name}...`;
+
+      try {
+        const cleanFileName = file.name.replace(/\.(xlsx|xls|csv|ics|pdf)$/i, '');
+        const titleInput = document.getElementById('imp-title');
+        if (titleInput) titleInput.value = cleanFileName;
+
+        if (ext === 'ics') {
+          const text = decodeSmartCsvBuffer(await file.arrayBuffer());
+          const events = parseIcsToNoticeEvents(text);
+          state.pendingImportEvents = events;
+          renderNoticeImportPreview();
+          statusEl.textContent = `已從行事曆檔讀取 ${events.length} 項排程！`;
+          return;
+        }
+
+        if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+          const buf = await file.arrayBuffer();
+          let wb;
+          if (ext === 'csv') {
+            const csvText = decodeSmartCsvBuffer(buf);
+            wb = XLSX.read(csvText, { type: 'string' });
+          } else {
+            wb = XLSX.read(buf, { type: 'array' });
+          }
+          let allParsed = [];
+          wb.SheetNames.forEach(sheetName => {
+            const ws = wb.Sheets[sheetName];
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            allParsed = allParsed.concat(parseSheetRowsToEvents(aoa));
+          });
+          state.pendingImportEvents = allParsed;
+          renderNoticeImportPreview();
+          statusEl.textContent = allParsed.length > 0
+            ? `已成功從 Excel 讀取 ${allParsed.length} 項排程！請核對下方表格。`
+            : '未能辨識到日期列，請確認表格內有「日期（如 7/11/2026）」及「內容」欄位。';
+          return;
+        }
+
+        if (ext === 'pdf' && window.pdfjsLib) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          let linesOut = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            // Group PDF text items by Y coordinate so table rows stay on the same line!
+            const rowBuckets = [];
+            content.items.forEach(it => {
+              const str = (it.str || '').trim();
+              if (!str) return;
+              const y = Math.round(it.transform[5]);
+              const x = Math.round(it.transform[4]);
+              let bucket = rowBuckets.find(b => Math.abs(b.y - y) <= 5);
+              if (!bucket) {
+                bucket = { y, items: [] };
+                rowBuckets.push(bucket);
+              }
+              bucket.items.push({ x, str });
+            });
+            rowBuckets.sort((a, b) => b.y - a.y);
+            rowBuckets.forEach(b => {
+              b.items.sort((a, c) => a.x - c.x);
+              linesOut.push(b.items.map(i => i.str).join('  '));
+            });
+          }
+          document.getElementById('imp-raw-text').value = linesOut.join('\n');
+          statusEl.textContent = `已讀取 PDF 共 ${pdf.numPages} 頁（建議優先用 Excel 通告檔更精準）`;
+          parseNoticeText();
+        }
+      } catch (err) {
+        console.warn('Notice file upload error:', err);
+        statusEl.textContent = '檔案解析失敗，請確認檔案未受密碼保護或改用 Excel 範本。';
+      }
+    }
+
+    function parseNoticeText() {
+      const raw = document.getElementById('imp-raw-text')?.value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+
+      // Support tab-separated lines pasted directly from Excel
+      const tabRows = lines.filter(l => l.includes('\t')).map(l => l.split('\t'));
+      if (tabRows.length >= 2) {
+        const fromTabs = parseSheetRowsToEvents(tabRows);
+        if (fromTabs.length > 0) {
+          state.pendingImportEvents = fromTabs;
+          renderNoticeImportPreview();
+          return;
+        }
+      }
+
+      const dateRegex = /(\d{1,2})(?:-(\d{1,2}))?\/(\d{1,2})\/(\d{2,4})/;
+      lines.forEach((line, idx) => {
+        const m = line.match(dateRegex);
+        if (!m) return;
+        const dParsed = parseFlexibleNoticeDate(m[0]);
+        if (!dParsed) return;
+
+        const timeMatch = line.match(/(早上|上午|下午|晚上)?\s*\d{1,2}:\d{2}\s*[-–至]\s*(早上|上午|下午|晚上|翌日)?\s*\d{1,2}:\d{2}/);
+        const locMatch = line.match(/地點[:：]\s*([^\s]+)/);
+        const isNoMeeting = /不用集會|假期/.test(line);
+        const time = timeMatch ? timeMatch[0] : (isNoMeeting ? '全日' : '下午 2:30 - 4:30');
+        const location = locMatch ? locMatch[1] : (isNoMeeting ? '—' : '美孚中心');
+
+        let title = line
+          .replace(dateRegex, '')
+          .replace(/^\d+\s+/, '')
+          .replace(/(?:星期)?[一二三四五六日]、?[一二三四五六日]?/g, '')
+          .replace(timeMatch ? timeMatch[0] : '', '')
+          .replace(locMatch ? locMatch[0] : '', '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!title) title = '旅團集會活動';
+
+        parsed.push({
+          id: `imp_${Date.now()}_${idx}`,
+          date: dParsed.date,
+          endDate: dParsed.endDate,
+          time,
+          location,
+          title,
+          type: classifyEventTypeByTitle(title)
+        });
+      });
+
+      state.pendingImportEvents = parsed;
+      renderNoticeImportPreview();
+    }
+
+    function renderNoticeImportPreview() {
+      const parsed = state.pendingImportEvents || [];
       const area = document.getElementById('imp-preview-area');
-      const listEl = document.getElementById('imp-preview-list');
+      const tbody = document.getElementById('imp-preview-tbody');
       const countEl = document.getElementById('imp-preview-count');
-      const badgeEl = document.getElementById('imp-format-badge');
+      if (!area || !tbody || !countEl) return;
 
-      if (state.pendingImportEvents.length === 0) {
+      if (parsed.length === 0) {
         area.classList.add('hidden');
-        showToast('未能解析出有效通告排程列，請檢查表格欄位或格式', 'warning');
+        showToast('未能辨識到有效日期排程，請檢查 Excel 日期欄位', 'warning');
         return;
       }
 
       area.classList.remove('hidden');
-      countEl.textContent = `已自動對應 ${state.pendingImportEvents.length} 項排程（可直接於表格內微調後匯入）：`;
-      if (detectedFormatLabel && badgeEl) {
-        badgeEl.textContent = `偵測格式：${detectedFormatLabel}`;
-        badgeEl.classList.remove('hidden');
-      }
-
-      listEl.innerHTML = state.pendingImportEvents.map((ev, idx) => `
-        <tr class="hover:bg-slate-50/70">
-          <td class="py-1.5 px-2 whitespace-nowrap">
-            <input type="text" value="${escapeHtml(ev.dateText || ev.date)}" onchange="state.pendingImportEvents[${idx}].dateText=this.value" class="w-28 rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-bgca-blue" />
-          </td>
-          <td class="py-1.5 px-2 whitespace-nowrap">
-            <input type="text" value="${escapeHtml(ev.dayOfWeek)}" onchange="state.pendingImportEvents[${idx}].dayOfWeek=this.value" class="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600" />
-          </td>
-          <td class="py-1.5 px-2 whitespace-nowrap">
-            <input type="text" value="${escapeHtml(ev.time)}" onchange="state.pendingImportEvents[${idx}].time=this.value" class="w-40 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold" />
-          </td>
-          <td class="py-1.5 px-2 whitespace-nowrap">
-            <input type="text" value="${escapeHtml(ev.location)}" onchange="state.pendingImportEvents[${idx}].location=this.value" class="w-44 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+      countEl.textContent = `已成功對應 ${parsed.length} 項集會／活動排程：`;
+      tbody.innerHTML = parsed.map((ev, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-1.5 px-2">
+            <input type="date" value="${ev.date}" onchange="state.pendingImportEvents[${i}].date=this.value" class="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-mono" />
           </td>
           <td class="py-1.5 px-2">
-            <input type="text" value="${escapeHtml(ev.title)}" onchange="state.pendingImportEvents[${idx}].title=this.value" class="w-full min-w-[180px] rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-900" />
+            <input type="text" value="${escapeHtml(ev.time)}" onchange="state.pendingImportEvents[${i}].time=this.value" class="w-28 rounded-lg border border-slate-200 px-2 py-1 text-[11px]" />
           </td>
-          <td class="py-1.5 px-2 whitespace-nowrap">
-            <select onchange="state.pendingImportEvents[${idx}].type=this.value" class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold">
-              ${Object.entries(EVENT_TYPES).map(([k, m]) => `<option value="${k}" ${ev.type === k ? 'selected' : ''}>${m.label}</option>`).join('')}
+          <td class="py-1.5 px-2">
+            <input type="text" value="${escapeHtml(ev.location)}" onchange="state.pendingImportEvents[${i}].location=this.value" class="w-24 rounded-lg border border-slate-200 px-2 py-1 text-[11px]" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input type="text" value="${escapeHtml(ev.title)}" onchange="state.pendingImportEvents[${i}].title=this.value" class="w-full min-w-[150px] rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold" />
+          </td>
+          <td class="py-1.5 px-2">
+            <select onchange="state.pendingImportEvents[${i}].type=this.value" class="rounded-lg border border-slate-200 px-1.5 py-1 text-[11px]">
+              ${Object.entries(EVENT_TYPES).map(([k, v]) => `<option value="${k}" ${ev.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}
             </select>
+          </td>
+          <td class="py-1.5 px-2 text-center">
+            <button type="button" onclick="state.pendingImportEvents.splice(${i}, 1); renderNoticeImportPreview();" class="text-slate-400 hover:text-rose-600 p-1">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
           </td>
         </tr>
       `).join('');
     }
 
-    function populateNoticeMappingSelectors(rows, mapping, headerRowIndex) {
-      const mapBox = document.getElementById('imp-col-mapping');
-      if (!mapBox || !rows || rows.length === 0) return;
-      const sampleHeaderRow = headerRowIndex >= 0 ? rows[headerRowIndex] : rows[0];
-      const maxCols = Math.max(...rows.slice(0, 5).map(r => r.length), 4);
-      const colOpts = Array.from({ length: maxCols }, (_, idx) => {
-        const label = sampleHeaderRow[idx] ? `第${idx + 1}欄 (${sampleHeaderRow[idx]})` : `第${idx + 1}欄 (空白)`;
-        return `<option value="${idx}">${escapeHtml(label)}</option>`;
-      }).join('');
-
-      const fillSel = (id, val, allowNone) => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        sel.innerHTML = (allowNone ? '<option value="">（不使用）</option>' : '') + colOpts;
-        sel.value = val === null || val === undefined ? '' : String(val);
-      };
-
-      fillSel('map-date-col', mapping.dateCol, false);
-      fillSel('map-day-col', mapping.dayCol, true);
-      fillSel('map-timeloc-col', mapping.timeLocationCol ?? mapping.timeCol, true);
-      fillSel('map-content-col', mapping.contentCol, false);
-      mapBox.classList.remove('hidden');
-    }
-
-    function reapplyNoticeMapping() {
-      const ctx = state.pendingNoticeMatrix;
-      if (!ctx || !window.Scout1201Utils?.buildNoticeItemsFromMatrix) return;
-      const dateCol = parseInt(document.getElementById('map-date-col').value, 10) || 0;
-      const dayVal = document.getElementById('map-day-col').value;
-      const tlVal = document.getElementById('map-timeloc-col').value;
-      const contentCol = parseInt(document.getElementById('map-content-col').value, 10) || 0;
-      const mapping = {
-        dateCol,
-        dayCol: dayVal === '' ? null : parseInt(dayVal, 10),
-        timeLocationCol: tlVal === '' ? null : parseInt(tlVal, 10),
-        timeCol: null,
-        locationCol: null,
-        contentCol
-      };
-      const items = window.Scout1201Utils.buildNoticeItemsFromMatrix(ctx.rows, mapping, ctx.headerRowIndex);
-      renderNoticePreviewTable(items, ctx.detectedFormat);
-    }
-
-    function loadSampleNoticeText() {
-      document.getElementById('imp-title').value = '【2027年3月 - 4月】1201 旅露營及春季集會通告';
-      document.getElementById('imp-deadline').value = '2027年3月5日';
-      document.getElementById('imp-remarks').value = '請隊員穿著整齊童軍制服準時出席；露營活動需於截止日期前交回簽妥之家長回條。';
-      const demoMatrix = window.Scout1201Utils?.DEMO_NOTICE_MATRIX || [
-        ['日期', '', '時間/地點', '內容'],
-        ['6/3/2027', '', '14:30 - 17:00 / 學校有蓋操場', '常規集會：營藝繩結複習及背囊執拾示範'],
-        ['13-14/3/2027', '', '09:00（首日） - 16:00（次日） / 西貢麥理浩夫人度假村營地', '1201旅春季兩日一夜露營及原野烹飪考核'],
-        ['27/3/2027', '', '14:30 - 17:00 / 旅部活動室', '常規集會：童軍探索獎章進度檢討及步操練習'],
-        ['10/4/2027', '', '09:30 - 13:00 / 城門水塘郊野公園', '旅團遠足訓練：地圖閱讀及指南針定位實習']
-      ];
-      document.getElementById('imp-raw-text').value = demoMatrix.map(r => r.join('\t')).join('\n');
-      parseNoticeText();
-    }
-
-    async function handleNoticeExcelUpload(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const statusEl = document.getElementById('pdf-status-text');
-      statusEl.textContent = `正在讀取 ${file.name}...`;
-      try {
-        const buffer = await file.arrayBuffer();
-        if (window.Scout1201Utils?.parseNoticeExcelBuffer) {
-          const res = window.Scout1201Utils.parseNoticeExcelBuffer(buffer, file.name);
-          const { mapping, headerRowIndex } = window.Scout1201Utils.detectNoticeColumnMapping(res.rawRows);
-          state.pendingNoticeMatrix = { rows: res.rawRows, headerRowIndex, detectedFormat: res.detectedFormat };
-          document.getElementById('imp-title').value = file.name.replace(/\.(xlsx|xls|xlsm|xlsb|ods|csv|tsv)$/i, '');
-          document.getElementById('imp-raw-text').value = res.rawRows.map(r => r.join('\t')).join('\n');
-          populateNoticeMappingSelectors(res.rawRows, mapping, headerRowIndex);
-          renderNoticePreviewTable(res.items, `${res.detectedFormat}（原生表格）`);
-          statusEl.textContent = `已讀取 ${file.name}（${res.detectedFormat}），共對應 ${res.items.length} 項排程。`;
-        } else {
-          const { rows, detectedFormat } = readSpreadsheetBufferUniversal(buffer, file.name);
-          document.getElementById('imp-title').value = file.name.replace(/\.(xlsx|xls|xlsm|xlsb|ods|csv|tsv)$/i, '');
-          document.getElementById('imp-raw-text').value = rows.map(r => r.join('\t')).join('\n');
-          parseNoticeText(detectedFormat);
-        }
-      } catch (err) {
-        statusEl.textContent = '未能讀取此檔案，請確認是否為有效 Excel (.xlsx/.xls/.csv) 檔案。';
-        showToast('讀取通告 Excel 失敗', 'error');
-      }
-    }
-
-    function parseNoticeText(overrideFormatLabel) {
-      const raw = document.getElementById('imp-raw-text')?.value || '';
-      if (!raw.trim()) {
-        showToast('請先選擇通告 Excel 檔案或貼上表格內容', 'warning');
-        return;
-      }
-      if (window.Scout1201Utils?.parseNoticeTableText) {
-        const res = window.Scout1201Utils.parseNoticeTableText(raw);
-        const { mapping, headerRowIndex } = window.Scout1201Utils.detectNoticeColumnMapping(res.rawRows);
-        state.pendingNoticeMatrix = { rows: res.rawRows, headerRowIndex, detectedFormat: overrideFormatLabel || res.detectedFormat };
-        populateNoticeMappingSelectors(res.rawRows, mapping, headerRowIndex);
-        renderNoticePreviewTable(res.items, overrideFormatLabel || res.detectedFormat);
-        return;
-      }
-      // Standalone fallback parser if external bundle unavailable
-      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
-      const items = [];
-      lines.forEach((line, idx) => {
-        const cols = line.split(/\t+/).map(c => c.trim());
-        if (idx === 0 && /日期/.test(cols[0] || '')) return;
-        const dateRaw = cols[0] || '';
-        const dayRaw = cols.length >= 4 ? cols[1] : '';
-        const tlRaw = cols.length >= 4 ? cols[2] : (cols[1] || '');
-        const contentRaw = cols.length >= 4 ? cols[3] : (cols[2] || line);
-        const tlParts = tlRaw.split(/\s*[\/／|]\s*/);
-        items.push({
-          id: `imp_${Date.now()}_${idx}`,
-          dateText: dateRaw,
-          isoDate: new Date().toISOString().slice(0, 10),
-          dayOfWeek: dayRaw || '—',
-          time: tlParts[0] || '待定',
-          location: tlParts[1] || '待定',
-          content: contentRaw
-        });
-      });
-      renderNoticePreviewTable(items, overrideFormatLabel || '表格文字');
-    }
-
     function confirmImportNotice() {
-      const parsed = state.pendingImportEvents || [];
+      const parsed = (state.pendingImportEvents || []).filter(e => e.date && e.title);
       if (parsed.length === 0) return;
 
-      const noticeTitle = document.getElementById('imp-title')?.value.trim() || '1201 旅最新通告排程';
+      parsed.sort((a, b) => a.date.localeCompare(b.date));
+      const noticeTitle = document.getElementById('imp-title')?.value.trim() || '1201 旅最新集會通告';
       const replyDeadline = document.getElementById('imp-deadline')?.value.trim() || '';
-      const remarks = document.getElementById('imp-remarks')?.value.trim() || '';
       const createAnn = document.getElementById('imp-create-ann')?.checked;
 
+      // Deduplicate by same date + same title before pushing
       parsed.forEach(ev => {
-        state.calendarEvents.push({
-          id: ev.id,
-          date: ev.date,
-          endDate: ev.endDate || '',
-          time: ev.time || '待定',
-          location: ev.location || '待定',
-          title: ev.title,
-          type: ev.type || 'meeting'
-        });
+        const dupIdx = state.calendarEvents.findIndex(x => x.date === ev.date && x.title === ev.title);
+        if (dupIdx !== -1) {
+          state.calendarEvents[dupIdx] = ev;
+        } else {
+          state.calendarEvents.push(ev);
+        }
       });
 
       if (createAnn) {
-        const scheduleItems = parsed.map(ev => ({
-          id: ev.id,
-          dateText: ev.dateText || ev.date,
-          isoDate: ev.date,
-          endIsoDate: ev.endDate || '',
-          dayOfWeek: ev.dayOfWeek || '—',
-          time: ev.time || '待定',
-          location: ev.location || '待定',
-          content: ev.title
-        }));
-        const highlights = scheduleItems
-          .slice(0, 5)
-          .map(s => `${s.dateText} (${s.time}・${s.location}) ${s.content}`)
-          .join('；');
+        const formattedLines = parsed.map(e => {
+          const wk = getWeekdayZh(e.date).replace('星期', '');
+          const dStr = formatDateShort(e.date, e.endDate);
+          if (e.type === 'holiday') {
+            return `⚪ ${dStr}（${wk}）｜${e.title}`;
+          }
+          const icon = e.type === 'outdoor' ? '⛺' : e.type === 'service' ? '🤝' : '🟢';
+          return `${icon} ${dStr}（${wk}）｜${e.time} ＠${e.location}｜${e.title}`;
+        });
+
+        const cleanAnnouncementBody = [
+          `本季共 ${parsed.length} 項集會及活動排程已同步至「共同行事曆」：`,
+          '',
+          ...formattedLines,
+          ...(replyDeadline ? ['', `📌 請於 ${replyDeadline} 前交回出席回條予領袖團隊。`] : [])
+        ].join('\n');
 
         state.announcements.unshift({
           id: 'ann_' + Date.now(),
@@ -2786,24 +2367,20 @@
           date: new Date().toISOString().slice(0, 10),
           author: '管理員',
           pinned: true,
-          replyDeadline,
-          remarks,
-          scheduleItems,
-          content: highlights || `共 ${scheduleItems.length} 項旅團排程（詳見排程表）`
+          content: cleanAnnouncementBody
         });
       }
 
-      const firstDate = (parsed[0].date || '').split('-').map(Number);
-      if (firstDate.length === 3 && !isNaN(firstDate[0]) && !isNaN(firstDate[1])) {
+      const firstDate = parsed[0].date.split('-').map(Number);
+      if (firstDate.length === 3) {
         state.calYear = firstDate[0];
         state.calMonth = firstDate[1] - 1;
       }
 
       state.pendingImportEvents = [];
-      state.pendingNoticeMatrix = null;
       saveState();
       closeModal();
-      showToast(`已成功匯入 ${parsed.length} 項排程並以表格發佈！`, 'success');
+      showToast(`已成功匯入 ${parsed.length} 項排程並整齊發佈通告！`, 'success');
       renderApp();
     }
 
@@ -3092,7 +2669,7 @@
                 </div>
                 <div class="text-xs text-slate-500 mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                   <span><i class="fa-solid fa-id-card mr-1 text-slate-400"></i>編號：<strong>${member.id}</strong></span>
-                  <span><i class="fa-solid fa-calendar-check mr-1 text-bgca-orange"></i>入旅年份：<strong>${member.joinYear ? `${member.joinYear} 年` : '待補充'}</strong></span>
+                  <span><i class="fa-solid fa-calendar-check mr-1 text-bgca-orange"></i>入旅年份：<strong>${member.joinYear ? member.joinYear + ' 年' : '待補充'}</strong></span>
                   <span><i class="fa-solid fa-graduation-cap mr-1 text-bgca-blue"></i>活躍學年：${member.academicYears.join('、')}</span>
                   <button onclick="openSetMemberPasswordModal('${member.id}', false)" class="text-bgca-blue hover:underline font-bold">
                     <i class="fa-solid fa-key mr-1"></i>${member.passHash ? '更改密碼' : '設定個人密碼'}
@@ -3310,7 +2887,7 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="openPdfImportModal()" class="px-3.5 py-2 rounded-xl bg-bgca-orange hover:bg-bgca-orangeDark text-white text-xs font-extrabold shadow-xs transition">
-              <i class="fa-solid fa-file-excel mr-1"></i>匯入 Excel 通告
+              <i class="fa-solid fa-file-pdf mr-1"></i>匯入通告
             </button>
             <button onclick="exportBackupJSON()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold">
               <i class="fa-solid fa-download mr-1"></i>備份資料
@@ -3442,19 +3019,19 @@
       const scoutCnt = yearMembers.filter(m => m.section === 'scout').length;
       const ventureCnt = yearMembers.filter(m => m.section === 'venture').length;
 
-      // Join year breakdown (handle missing/optional joinYear cleanly under 'missing')
+      // Join year breakdown (handling optional/empty joinYear gracefully)
       const joinYearMap = {};
+      let missingJoinYearCnt = 0;
       const patrolSet = new Set();
       yearMembers.forEach(m => {
-        const jyKey = m.joinYear ? String(m.joinYear) : 'missing';
-        joinYearMap[jyKey] = (joinYearMap[jyKey] || 0) + 1;
+        if (m.joinYear) {
+          joinYearMap[m.joinYear] = (joinYearMap[m.joinYear] || 0) + 1;
+        } else {
+          missingJoinYearCnt++;
+        }
         if (m.patrol) patrolSet.add(m.patrol);
       });
-      const joinYearEntries = Object.entries(joinYearMap).sort((a, b) => {
-        if (a[0] === 'missing') return 1;
-        if (b[0] === 'missing') return -1;
-        return Number(b[0]) - Number(a[0]);
-      });
+      const joinYearEntries = Object.entries(joinYearMap).sort((a, b) => Number(b[0]) - Number(a[0]));
       const patrolOptions = Array.from(patrolSet).sort((a, b) => a.localeCompare(b, 'zh-HK'));
 
       const filtered = yearMembers.filter(m => {
@@ -3469,18 +3046,12 @@
         }
         if (state.rosterSearch) {
           const q = state.rosterSearch.toLowerCase();
-          return (
-            m.name.toLowerCase().includes(q) ||
-            m.id.toLowerCase().includes(q) ||
-            (m.patrol || '').toLowerCase().includes(q) ||
-            (m.rank || '').toLowerCase().includes(q) ||
-            String(m.joinYear || '待補充').toLowerCase().includes(q)
-          );
+          return m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || (m.patrol || '').toLowerCase().includes(q) || (m.rank || '').toLowerCase().includes(q) || String(m.joinYear || '').includes(q);
         }
         return true;
       });
 
-      // Excel-like column sorting
+      // Excel-like column sorting (puts missing joinYear at bottom cleanly)
       const sortBy = state.rosterSortBy || 'id';
       const dir = state.rosterSortDir === 'desc' ? -1 : 1;
       filtered.sort((a, b) => {
@@ -3491,9 +3062,10 @@
           return aKey.localeCompare(bKey, 'zh-HK') * dir;
         }
         if (sortBy === 'joinYear') {
-          const av = a.joinYear ? Number(a.joinYear) : 0;
-          const bv = b.joinYear ? Number(b.joinYear) : 0;
-          return (av - bv) * dir;
+          if (!a.joinYear && !b.joinYear) return 0;
+          if (!a.joinYear) return 1;
+          if (!b.joinYear) return -1;
+          return (Number(a.joinYear) - Number(b.joinYear)) * dir;
         }
         if (sortBy === 'academicYears') return ((a.academicYears?.length || 0) - (b.academicYears?.length || 0)) * dir;
         if (sortBy === 'progress') return (getMemberStats(a).percent - getMemberStats(b).percent) * dir;
@@ -3526,51 +3098,61 @@
 
           <div class="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
             <div class="text-xs font-extrabold text-slate-500 mb-2.5 flex items-center gap-1.5">
-              <i class="fa-solid fa-chart-simple text-bgca-orange"></i> 按「入旅年份」人數統計（點擊年份可快速篩選・可留空後補）
+              <i class="fa-solid fa-chart-simple text-bgca-orange"></i> 按「入旅年份」人數統計（點擊可快速篩選）
             </div>
             <div class="flex flex-wrap gap-2">
-              ${joinYearEntries.length === 0 ? '<span class="text-xs text-slate-400">暫無隊員資料</span>' : joinYearEntries.map(([yr, cnt]) => {
+              ${joinYearEntries.length === 0 && missingJoinYearCnt === 0 ? '<span class="text-xs text-slate-400">暫無隊員紀錄</span>' : ''}
+              ${joinYearEntries.map(([yr, cnt]) => {
                 const isSelected = String(state.rosterJoinYearFilter) === String(yr);
-                const isMissing = yr === 'missing';
                 return `
-                  <button onclick="state.rosterJoinYearFilter = '${isSelected ? 'all' : yr}'; renderApp();" class="px-3.5 py-2 rounded-2xl border transition flex items-center gap-2 ${isSelected ? 'bg-bgca-orangeLight border-bgca-orange ring-1 ring-bgca-orange' : isMissing ? 'bg-amber-50/80 border-amber-200 hover:bg-amber-100/70' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'}">
-                    <span class="text-xs font-black ${isMissing ? 'text-amber-800' : 'text-slate-700'}">${isMissing ? '待補充入旅年份' : `${yr} 年入旅`}</span>
-                    <span class="px-2 py-0.5 rounded-full ${isMissing ? 'bg-amber-500' : 'bg-bgca-orange'} text-white text-xs font-black">${cnt} 人</span>
+                  <button onclick="state.rosterJoinYearFilter = '${isSelected ? 'all' : yr}'; renderApp();" class="px-3.5 py-2 rounded-2xl border transition flex items-center gap-2 ${isSelected ? 'bg-bgca-orangeLight border-bgca-orange ring-1 ring-bgca-orange' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'}">
+                    <span class="text-xs font-black text-slate-700">${yr} 年入旅</span>
+                    <span class="px-2 py-0.5 rounded-full bg-bgca-orange text-white text-xs font-black">${cnt} 人</span>
                   </button>
                 `;
               }).join('')}
+              ${missingJoinYearCnt > 0 ? `
+                <button onclick="state.rosterJoinYearFilter = '${state.rosterJoinYearFilter === 'missing' ? 'all' : 'missing'}'; renderApp();" class="px-3.5 py-2 rounded-2xl border transition flex items-center gap-2 ${state.rosterJoinYearFilter === 'missing' ? 'bg-slate-200 border-slate-500' : 'bg-slate-50 border-dashed border-slate-300 hover:bg-slate-100'}">
+                  <span class="text-xs font-bold text-slate-600">年份待補充</span>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-xs font-black">${missingJoinYearCnt} 人</span>
+                </button>
+              ` : ''}
             </div>
           </div>
         </div>
 
-        <!-- Roster Filter Bar (Excel-style Filters & Actions) -->
+        <!-- Roster Filter Bar (Excel-style Filters + Bulk Excel Import/Export) -->
         <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-            <input type="text" value="${escapeHtml(state.rosterSearch || '')}" oninput="state.rosterSearch=this.value; renderApp();" placeholder="搜尋姓名、編號、小隊..." class="rounded-xl border border-slate-200 px-3 py-2 text-xs w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-bgca-blue" />
-            <select onchange="state.rosterAcademicYear=this.value; renderApp();" class="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold bg-slate-50">
-              <option value="all" ${ay === 'all' ? 'selected' : ''}>全部學年</option>
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="state.rosterAcademicYear = this.value; state.rosterPatrolFilter='all'; state.rosterJoinYearFilter='all'; renderApp();" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700">
               ${ACADEMIC_YEARS.map(y => `<option value="${y}" ${ay === y ? 'selected' : ''}>${y} 學年</option>`).join('')}
+              <option value="all" ${ay === 'all' ? 'selected' : ''}>所有學年</option>
             </select>
-            <select onchange="state.rosterSectionFilter=this.value; renderApp();" class="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold bg-slate-50">
+            <select onchange="state.rosterSectionFilter = this.value; renderApp();" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700">
               <option value="all" ${state.rosterSectionFilter === 'all' ? 'selected' : ''}>全部支部</option>
               <option value="scout" ${state.rosterSectionFilter === 'scout' ? 'selected' : ''}>童軍支部</option>
               <option value="venture" ${state.rosterSectionFilter === 'venture' ? 'selected' : ''}>深資童軍支部</option>
             </select>
-            ${patrolOptions.length > 0 ? `
-              <select onchange="state.rosterPatrolFilter=this.value; renderApp();" class="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold bg-slate-50">
-                <option value="all" ${state.rosterPatrolFilter === 'all' ? 'selected' : ''}>全部小隊</option>
-                ${patrolOptions.map(p => `<option value="${escapeHtml(p)}" ${state.rosterPatrolFilter === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
-              </select>
-            ` : ''}
+            <select onchange="state.rosterPatrolFilter = this.value; renderApp();" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700">
+              <option value="all" ${(!state.rosterPatrolFilter || state.rosterPatrolFilter === 'all') ? 'selected' : ''}>全部小隊 / 組別</option>
+              ${patrolOptions.map(p => `<option value="${escapeHtml(p)}" ${state.rosterPatrolFilter === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+            </select>
+            <select onchange="state.rosterJoinYearFilter = this.value; renderApp();" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700">
+              <option value="all" ${(!state.rosterJoinYearFilter || state.rosterJoinYearFilter === 'all') ? 'selected' : ''}>全部入旅年份</option>
+              ${joinYearEntries.map(([yr]) => `<option value="${yr}" ${String(state.rosterJoinYearFilter) === String(yr) ? 'selected' : ''}>${yr} 年入旅</option>`).join('')}
+              ${missingJoinYearCnt > 0 ? `<option value="missing" ${state.rosterJoinYearFilter === 'missing' ? 'selected' : ''}>年份待補充</option>` : ''}
+            </select>
+            <input type="text" value="${escapeHtml(state.rosterSearch)}" oninput="state.rosterSearch = this.value; renderApp();" placeholder="搜尋姓名、小隊、職級..." class="rounded-xl border border-slate-200 px-3 py-2 text-xs w-40 sm:w-44" />
             ${hasActiveFilters ? `
-              <button onclick="resetRosterFilters()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">
-                重設
+              <button onclick="resetRosterFilters()" class="px-2.5 py-2 rounded-xl text-xs font-bold text-bgca-blue hover:bg-bgca-blueLight transition">
+                <i class="fa-solid fa-filter-circle-xmark mr-1"></i>重設
               </button>
             ` : ''}
           </div>
+
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="openBulkMemberModal()" class="px-3.5 py-2 rounded-xl border border-bgca-blue/30 bg-bgca-blueLight hover:bg-bgca-blue hover:text-white text-bgca-blue text-xs font-extrabold transition flex items-center gap-1.5">
-              <i class="fa-solid fa-file-excel"></i> 批量匯入 Excel / 匯出
+            <button onclick="openBulkMemberModal()" class="px-3.5 py-2 rounded-xl border border-emerald-300 bg-bgca-greenLight hover:bg-bgca-green hover:text-white text-bgca-greenDark text-xs font-extrabold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i> Excel 批量匯入 / 匯出
             </button>
             <button onclick="openTrashModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-600 text-xs font-extrabold transition flex items-center gap-1.5">
               <i class="fa-solid fa-trash-can-arrow-up"></i>
@@ -3611,7 +3193,7 @@
                 ${filtered.length === 0 ? `
                   <tr>
                     <td colspan="6" class="py-10 text-center text-xs text-slate-400">
-                      沒有符合篩選條件的隊員，請調整篩選或按「重設」。
+                      沒有符合篩選條件的隊員，可按右上角「新增隊員」或「Excel 批量匯入」。
                     </td>
                   </tr>
                 ` : filtered.map(m => {
@@ -3633,16 +3215,10 @@
                         </div>
                       </td>
                       <td class="py-3.5 px-4 whitespace-nowrap">
-                        ${m.joinYear ? `
-                          <span class="px-2.5 py-1 rounded-lg bg-bgca-orangeLight text-bgca-orangeDark text-xs font-black">${m.joinYear} 年</span>
-                        ` : `
-                          <div class="inline-flex items-center gap-1.5">
-                            <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">待補充</span>
-                            <button onclick="openQuickJoinYearModal('${m.id}')" class="px-2 py-1 rounded-lg bg-bgca-blueLight hover:bg-bgca-blue text-bgca-blue hover:text-white text-[11px] font-extrabold transition" title="補填 ${escapeHtml(m.name)} 的入旅年份">
-                              補填
-                            </button>
-                          </div>
-                        `}
+                        ${m.joinYear
+                          ? `<span class="px-2.5 py-1 rounded-lg bg-bgca-orangeLight text-bgca-orangeDark text-xs font-black">${m.joinYear} 年</span>`
+                          : `<button onclick="openMemberFormModal('${m.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold transition" title="點擊補填入旅年份">待補充</button>`
+                        }
                       </td>
                       <td class="py-3.5 px-4 text-xs text-slate-600">${m.academicYears.join('、')}</td>
                       <td class="py-3.5 px-4 min-w-[140px]">
@@ -3658,7 +3234,7 @@
                         <button onclick="resetMemberPassword('${m.id}')" class="p-2 rounded-xl ${m.passHash ? 'text-amber-600 hover:bg-amber-50' : 'text-slate-300 hover:bg-slate-100'} transition" title="${m.passHash ? '已設密碼・點擊重設為免密碼首次登入' : '尚未設定個人密碼'}">
                           <i class="fa-solid fa-key"></i>
                         </button>
-                        <button onclick="openMemberFormModal('${m.id}')" class="p-2 rounded-xl text-slate-500 hover:text-bgca-blue hover:bg-bgca-blueLight transition" title="編輯資料及職級歷程">
+                        <button onclick="openMemberFormModal('${m.id}')" class="p-2 rounded-xl text-slate-500 hover:text-bgca-blue hover:bg-bgca-blueLight transition" title="編輯資料">
                           <i class="fa-solid fa-pen-to-square"></i>
                         </button>
                         <button onclick="deleteMember('${m.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="刪除隊員">
@@ -3673,43 +3249,6 @@
           </div>
         </div>
       `;
-    }
-
-    function openQuickJoinYearModal(memberId) {
-      const m = state.members.find(x => x.id === memberId);
-      if (!m) return;
-      openModal(`
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-black text-slate-900">補充「${escapeHtml(m.name)}」入旅年份</h3>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-          <form onsubmit="saveQuickJoinYear(event, '${memberId}')" class="space-y-3.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">入旅年份（留空即保持「待補充」）</label>
-              <input id="quick-joinyear" type="number" min="2010" max="2035" value="${m.joinYear || ''}" placeholder="例如：2025" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-bgca-blue" />
-            </div>
-            <div class="flex justify-end gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
-              <button type="submit" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-bgca-blue hover:bg-bgca-blueDark text-white">儲存年份</button>
-            </div>
-          </form>
-        </div>
-      `, 'max-w-xs');
-      setTimeout(() => document.getElementById('quick-joinyear')?.focus(), 50);
-    }
-
-    function saveQuickJoinYear(e, memberId) {
-      e.preventDefault();
-      const m = state.members.find(x => x.id === memberId);
-      if (!m) return;
-      const raw = document.getElementById('quick-joinyear')?.value.trim() || '';
-      const yr = raw ? parseInt(raw, 10) : null;
-      m.joinYear = Number.isFinite(yr) ? yr : null;
-      saveState();
-      closeModal();
-      showToast(m.joinYear ? `已為「${m.name}」補充入旅年份 (${m.joinYear} 年)` : `已將「${m.name}」設為待補充`, 'success');
-      renderApp();
     }
 
     function toggleRosterSort(col) {
@@ -3731,7 +3270,7 @@
     }
 
     // =========================================================================
-    // 11B. UNIVERSAL EXCEL MEMBER IMPORT / EXPORT (NO CSV GARBLE, OPTIONAL JOIN YEAR)
+    // 11B. GENUINE EXCEL (.XLSX / .XLS / .CSV) BULK MEMBER IMPORT & EXPORT
     // =========================================================================
     function openBulkMemberModal() {
       state.pendingBulkMembers = [];
@@ -3740,9 +3279,9 @@
           <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-file-excel text-bgca-green"></i> 批量匯入 / 匯出 Excel 隊員名冊
+                <i class="fa-solid fa-file-excel text-bgca-green"></i> Excel 批量匯入 / 匯出隊員資料
               </h3>
-              <p class="text-xs text-slate-500 mt-0.5">採用原生 Excel (.xlsx) 格式，徹底解決 CSV 中文變「?」亂碼問題；入旅年份可留空日後補填</p>
+              <p class="text-xs text-slate-500 mt-0.5">採用正宗 Excel (.xlsx) 格式，直接分欄儲存唔怕亂碼；入旅年份可留空稍後再補！</p>
             </div>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
               <i class="fa-solid fa-xmark"></i>
@@ -3750,27 +3289,27 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <button onclick="downloadMemberCsvSample()" class="p-3.5 rounded-2xl border border-emerald-200 bg-bgca-greenLight/60 hover:bg-bgca-greenLight text-left transition">
+            <button onclick="downloadMemberExcelSample()" class="p-3.5 rounded-2xl border border-emerald-200 bg-bgca-greenLight/60 hover:bg-bgca-greenLight text-left transition">
               <div class="text-xs font-black text-bgca-greenDark flex items-center gap-1.5">
                 <i class="fa-solid fa-file-arrow-down"></i> 步驟 1：下載 Excel 範本 (.xlsx)
               </div>
-              <div class="text-[11px] text-slate-600 mt-1">原生 Excel Unicode 格式，直接儲存不會遺失字元或出現亂碼</div>
+              <div class="text-[11px] text-slate-600 mt-1">正宗 Excel 活頁簿，已預設欄寬及範例，改完直接按 Ctrl+S 儲存即可</div>
             </button>
-            <button onclick="exportMembersCsv()" class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
+            <button onclick="exportMembersExcel()" class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
               <div class="text-xs font-black text-slate-800 flex items-center gap-1.5">
                 <i class="fa-solid fa-table-cells"></i> 匯出現有全旅名冊 (.xlsx)
               </div>
-              <div class="text-[11px] text-slate-500 mt-1">將目前 ${state.members.length} 位隊員資料及已獲獎章匯出為 Excel</div>
+              <div class="text-[11px] text-slate-500 mt-1">將目前 ${state.members.length} 位隊員資料匯出成 Excel 檔備份或修改</div>
             </button>
           </div>
 
           <div class="p-4 rounded-2xl border-2 border-dashed border-bgca-blue/40 bg-bgca-blueLight/35 text-center mb-4">
-            <input id="csv-member-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.csv,.tsv" onchange="handleMemberCsvUpload(event)" class="hidden" />
-            <label for="csv-member-input" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-sm transition">
-              <i class="fa-solid fa-cloud-arrow-up"></i> 步驟 2：選擇 Excel / 試算表檔案匯入
+            <input id="excel-member-input" type="file" accept=".xlsx,.xls,.csv" onchange="handleMemberFileUpload(event)" class="hidden" />
+            <label for="excel-member-input" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-sm transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i> 步驟 2：選擇填好嘅 Excel (.xlsx / .xls / .csv) 匯入
             </label>
-            <p id="bulk-file-status" class="text-[11px] text-slate-500 mt-2">
-              支援所有試算表格式（<strong>.xlsx / .xls / .xlsm / .ods / .csv</strong>）及自動 Big5/UTF-8 解碼；僅「<strong>姓名</strong>」必填，入旅年份可留空
+            <p class="text-[11px] text-slate-500 mt-2">
+              只有<strong>「姓名」</strong>為必填；入旅年份、小隊、已考獲獎章全部可以留空或之後再補！
             </p>
           </div>
 
@@ -3788,79 +3327,39 @@
       `, 'max-w-2xl');
     }
 
-    function escapeCsvCell(val) {
-      const s = String(val === null || val === undefined ? '' : val);
-      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }
-
-    function parseCsvLine(line) {
-      const result = [];
-      let cur = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (inQuotes) {
-          if (ch === '"' && line[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            cur += ch;
-          }
-        } else {
-          if (ch === '"') {
-            inQuotes = true;
-          } else if (ch === ',') {
-            result.push(cur.trim());
-            cur = '';
-          } else {
-            cur += ch;
-          }
-        }
-      }
-      result.push(cur.trim());
-      return result;
-    }
-
-    function downloadMemberCsvSample() {
-      if (window.Scout1201Utils?.createMemberTemplateWorkbook && window.Scout1201Utils?.triggerUint8ArrayDownload) {
-        const bytes = window.Scout1201Utils.createMemberTemplateWorkbook();
-        window.Scout1201Utils.triggerUint8ArrayDownload(
-          bytes,
-          '1201旅_隊員批量匯入範本.xlsx',
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        );
-        showToast('已下載原生 Excel 範本 (1201旅_隊員批量匯入範本.xlsx)', 'success');
-        return;
-      }
+    function downloadMemberExcelSample() {
       if (!window.XLSX) {
         showToast('Excel 引擎載入中，請稍後再試', 'warning');
         return;
       }
-      const headers = ['姓名', '支部(童軍/深資)', '小隊或組別', '職級', '入旅年份(選填)', '活躍學年(用分號分隔)', '已考獲獎章(選填・用分號分隔)'];
+      const headers = ['姓名', '支部(童軍/深資)', '小隊或組別', '職級', '入旅年份(選填)', '活躍學年(選填，用分號分隔)', '已考獲獎章(選填，用分號分隔)'];
       const sampleRows = [
-        ['陳大文', '童軍', 'Falcon小隊', '隊員', '2024', `2024-2025;2025-2026;${CURRENT_SEASON}`, '童軍會員章;童軍探索獎章'],
-        ['江鎮宇', '童軍', 'Lion小隊', '隊員', '', `${CURRENT_SEASON}`, '童軍會員章'],
-        ['黃志豪', '深資', 'N/A', '成員', '2023', `2024-2025;2025-2026;${CURRENT_SEASON}`, '會員章;深資童軍肩章']
+        ['施沛陽', '童軍', 'Falcon', '隊長', 2024, `2024-2025;2025-2026;${CURRENT_SEASON}`, '童軍會員章;童軍探索獎章'],
+        ['吳日雋', '童軍', 'Falcon', '隊副', '', CURRENT_SEASON, '童軍會員章'],
+        ['陳芷晴', '深資', '深資團', '隊員', 2021, `2024-2025;2025-2026;${CURRENT_SEASON}`, '會員章;深資童軍肩章']
       ];
-      const ws = window.XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
-      ws['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 16 }, { wch: 10 }, { wch: 16 }, { wch: 28 }, { wch: 32 }];
-      const wb = window.XLSX.utils.book_new();
-      window.XLSX.utils.book_append_sheet(wb, ws, '團員匯入名冊');
-      window.XLSX.writeFile(wb, '1201旅_隊員批量匯入範本.xlsx');
-      showToast('已下載原生 Excel 範本 (1201旅_隊員批量匯入範本.xlsx)', 'success');
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+      ws['!cols'] = [
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 12 },
+        { wch: 16 },
+        { wch: 30 },
+        { wch: 34 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '1201旅隊員名冊');
+      XLSX.writeFile(wb, '1201旅_隊員批量匯入範本.xlsx');
+      showToast('已下載正宗 Excel 範本 (.xlsx)！', 'success');
     }
 
-    function exportMembersCsv() {
+    function exportMembersExcel() {
       if (!window.XLSX) {
         showToast('Excel 引擎載入中，請稍後再試', 'warning');
         return;
       }
-      const headers = ['姓名', '支部(童軍/深資)', '小隊或組別', '職級', '入旅年份(選填)', '活躍學年(用分號分隔)', '已考獲獎章(選填・用分號分隔)'];
+      const headers = ['姓名', '支部(童軍/深資)', '小隊或組別', '職級', '入旅年份(選填)', '活躍學年(選填，用分號分隔)', '已考獲獎章(選填，用分號分隔)'];
       const rows = state.members.map(m => {
         const completedBadges = getBadgesForSection(m.section)
           .filter(b => b.items.every(it => m.progress?.[it.id]?.status === 'approved'))
@@ -3871,22 +3370,30 @@
           m.section === 'venture' ? '深資' : '童軍',
           m.patrol || '',
           m.rank || '',
-          m.joinYear ?? '',
+          m.joinYear || '',
           (m.academicYears || []).join(';'),
           completedBadges
         ];
       });
-      const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
-      ws['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 16 }, { wch: 10 }, { wch: 16 }, { wch: 28 }, { wch: 32 }];
-      const wb = window.XLSX.utils.book_new();
-      window.XLSX.utils.book_append_sheet(wb, ws, '1201旅團員名冊');
-      window.XLSX.writeFile(wb, `1201旅_隊員名冊_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast(`已匯出 ${state.members.length} 位隊員名冊 Excel！`, 'success');
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      ws['!cols'] = [
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 12 },
+        { wch: 16 },
+        { wch: 30 },
+        { wch: 34 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '1201旅隊員名冊');
+      XLSX.writeFile(wb, `1201旅_隊員名冊_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast(`已匯出 ${state.members.length} 位隊員 Excel 名冊！`, 'success');
     }
 
     function matchBadgesFromText(section, rawBadgeText) {
       if (!rawBadgeText) return [];
-      const tokens = rawBadgeText.split(/[;；、,，/|]+/).map(s => s.trim()).filter(Boolean);
+      const tokens = String(rawBadgeText).split(/[;；、,，/|]+/).map(s => s.trim()).filter(Boolean);
       const badges = getBadgesForSection(section);
       const matched = [];
       tokens.forEach(tok => {
@@ -3898,76 +3405,66 @@
       return matched;
     }
 
-    async function handleMemberCsvUpload(e) {
+    async function handleMemberFileUpload(e) {
       const file = e.target.files?.[0];
       if (!file) return;
-      const statusEl = document.getElementById('bulk-file-status');
-      if (statusEl) statusEl.textContent = `正在解析 ${file.name}...`;
       try {
-        const buffer = await file.arrayBuffer();
-        let parsedList = [];
-        let detectedFormat = '';
-        let detectedEncoding = '';
-
-        if (window.Scout1201Utils?.importMembersFromBuffer) {
-          const res = window.Scout1201Utils.importMembersFromBuffer(buffer, file.name);
-          detectedFormat = res.detectedFormat;
-          detectedEncoding = res.detectedEncoding;
-          parsedList = res.rows.map(r => {
-            const section = r.section === '深資' ? 'venture' : 'scout';
-            const joinYear = r.joinYear ? parseInt(r.joinYear, 10) : null;
-            const academicYears = r.activeYears.length > 0 ? r.activeYears : [CURRENT_SEASON];
-            const matchedBadges = matchBadgesFromText(section, r.badges.join(';'));
-            const existing = state.members.find(m => m.name.trim() === r.name && m.section === section);
-            return {
-              name: r.name,
-              section,
-              patrol: r.patrol,
-              rank: r.rank,
-              joinYear: Number.isFinite(joinYear) ? joinYear : null,
-              academicYears,
-              matchedBadges,
-              warnings: r.warnings || [],
-              isUpdate: Boolean(existing)
-            };
-          });
+        const ext = file.name.split('.').pop().toLowerCase();
+        const buf = await file.arrayBuffer();
+        let wb;
+        if (ext === 'csv') {
+          const csvText = decodeSmartCsvBuffer(buf);
+          wb = XLSX.read(csvText, { type: 'string' });
         } else {
-          const matrixRes = readSpreadsheetBufferUniversal(buffer, file.name);
-          detectedFormat = matrixRes.detectedFormat;
-          detectedEncoding = matrixRes.detectedEncoding;
-          const rows = matrixRes.rows;
-          for (let i = 1; i < rows.length; i++) {
-            const cols = rows[i];
-            const name = (cols[0] || '').trim();
-            if (!name) continue;
-            const secRaw = (cols[1] || '童軍').trim();
-            const section = /深資|venture/i.test(secRaw) ? 'venture' : 'scout';
-            const patrol = (cols[2] || '未分組').replace(/\?+$/g, '').trim() || '未分組';
-            const rank = (cols[3] || '隊員').trim();
-            const rawJy = (cols[4] || '').trim();
-            const yrMatch = rawJy.match(/(19|20)\d{2}/);
-            const joinYear = yrMatch ? parseInt(yrMatch[0], 10) : null;
-            const ayRaw = (cols[5] || CURRENT_SEASON).trim();
-            const academicYears = ayRaw.split(/[;；、,，]+/).map(s => s.trim()).filter(Boolean);
-            if (academicYears.length === 0) academicYears.push(CURRENT_SEASON);
-            const matchedBadges = matchBadgesFromText(section, cols[6] || '');
-            const existing = state.members.find(m => m.name.trim() === name && m.section === section);
-            parsedList.push({
-              name,
-              section,
-              patrol,
-              rank,
-              joinYear,
-              academicYears,
-              matchedBadges,
-              warnings: [],
-              isUpdate: Boolean(existing)
-            });
-          }
+          wb = XLSX.read(buf, { type: 'array' });
+        }
+        const firstSheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+        if (!rows || rows.length === 0) {
+          showToast('Excel 檔案內沒有資料，請確認已填寫隊員姓名', 'warning');
+          return;
+        }
+
+        // Detect if row 0 is header
+        const firstCell = String(rows[0][0] || '').trim();
+        const startIdx = /姓名|隊員|name/i.test(firstCell) ? 1 : 0;
+
+        const parsedList = [];
+        for (let i = startIdx; i < rows.length; i++) {
+          const cols = rows[i] || [];
+          const name = String(cols[0] || '').replace(/^\?+|\?+$/g, '').trim();
+          if (!name) continue;
+          const secRaw = String(cols[1] || '童軍').trim();
+          const section = /深資|venture/i.test(secRaw) ? 'venture' : 'scout';
+          const patrolRaw = String(cols[2] || '').replace(/\?+/g, '').trim();
+          const patrol = (!patrolRaw || patrolRaw.toUpperCase() === 'N/A') ? (section === 'venture' ? '深資團' : '未分組') : patrolRaw;
+          const rank = String(cols[3] || '隊員').replace(/\?+/g, '').trim() || '隊員';
+          const rawJY = String(cols[4] || '').trim();
+          const parsedJY = parseInt(rawJY, 10);
+          const joinYear = (parsedJY >= 2000 && parsedJY <= 2040) ? parsedJY : '';
+          const ayRaw = String(cols[5] || '').trim();
+          const academicYears = ayRaw
+            ? ayRaw.split(/[;；、,，]+/).map(s => s.trim()).filter(Boolean)
+            : [CURRENT_SEASON];
+          if (academicYears.length === 0) academicYears.push(CURRENT_SEASON);
+          const matchedBadges = matchBadgesFromText(section, cols[6] || '');
+          const existing = state.members.find(m => m.name.trim() === name && m.section === section);
+
+          parsedList.push({
+            name,
+            section,
+            patrol,
+            rank,
+            joinYear,
+            academicYears,
+            matchedBadges,
+            isUpdate: Boolean(existing)
+          });
         }
 
         if (parsedList.length === 0) {
-          showToast('未能從檔案辨識到有效隊員姓名，請確認第一欄為隊員姓名', 'warning');
+          showToast('未能從檔案辨識到有效隊員姓名，請確認第 1 欄為姓名', 'warning');
           return;
         }
 
@@ -3977,21 +3474,16 @@
         const listEl = document.getElementById('bulk-preview-list');
         const newCnt = parsedList.filter(x => !x.isUpdate).length;
         const updCnt = parsedList.filter(x => x.isUpdate).length;
-        const missingJyCnt = parsedList.filter(x => !x.joinYear).length;
-
-        if (statusEl) {
-          statusEl.textContent = `已讀取 ${file.name}（格式：${detectedFormat}・編碼：${detectedEncoding}）`;
-        }
 
         area.classList.remove('hidden');
-        summaryEl.textContent = `已成功讀取 ${parsedList.length} 位隊員（新增 ${newCnt} 位・更新 ${updCnt} 位${missingJyCnt > 0 ? `・${missingJyCnt} 位入旅年份待補充` : ''}）：`;
+        summaryEl.textContent = `已成功讀取 ${parsedList.length} 位隊員（新增 ${newCnt} 位・更新現有 ${updCnt} 位）：`;
         listEl.innerHTML = parsedList.map(item => `
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black ${item.isUpdate ? 'bg-amber-100 text-amber-800' : 'bg-bgca-greenLight text-bgca-greenDark'}">${item.isUpdate ? '更新' : '新增'}</span>
                 <span class="font-black text-slate-900">${escapeHtml(item.name)}</span>
-                <span class="text-slate-500">${SECTIONS[item.section].name}・${escapeHtml(item.patrol)}・${escapeHtml(item.rank)}・${item.joinYear ? `${item.joinYear}年入旅` : '<span class="text-amber-700 font-bold">入旅年份待補充</span>'}</span>
+                <span class="text-slate-500">${SECTIONS[item.section].name}・${escapeHtml(item.patrol)}・${escapeHtml(item.rank)}・${item.joinYear ? item.joinYear + '年入旅' : '年份待補充'}</span>
               </div>
               ${item.matchedBadges.length > 0 ? `
                 <div class="text-[11px] text-bgca-blue font-bold mt-0.5">
@@ -4003,7 +3495,8 @@
           </div>
         `).join('');
       } catch (err) {
-        showToast('讀取試算表檔案失敗，請確認格式為 .xlsx / .xls / .csv', 'error');
+        console.warn('Member Excel upload error:', err);
+        showToast('讀取 Excel 檔案失敗，請確認檔案未損毀', 'error');
       }
     }
 
@@ -4012,7 +3505,7 @@
       if (list.length === 0) return;
 
       const today = new Date().toISOString().slice(0, 10);
-      const currentMonth = today.slice(0, 7);
+      const curYear = new Date().getFullYear();
       let added = 0;
       let updated = 0;
 
@@ -4021,9 +3514,7 @@
         if (target) {
           target.patrol = item.patrol;
           target.rank = item.rank;
-          if (item.joinYear !== null && item.joinYear !== undefined) {
-            target.joinYear = item.joinYear;
-          }
+          if (item.joinYear) target.joinYear = item.joinYear;
           target.academicYears = Array.from(new Set([...(target.academicYears || []), ...item.academicYears]));
           if (!target.progress) target.progress = {};
           updated++;
@@ -4039,9 +3530,9 @@
             section: item.section,
             patrol: item.patrol,
             rank: item.rank,
-            joinYear: item.joinYear ?? null,
+            joinYear: item.joinYear || '',
             academicYears: item.academicYears,
-            rankHistory: [{ date: item.joinYear ? `${item.joinYear}-09` : currentMonth, rank: item.rank, note: '批量匯入初始職級' }],
+            rankHistory: [{ date: `${item.joinYear || curYear}-09`, rank: item.rank, note: '初始職級紀錄' }],
             progress: {}
           };
           state.members.push(target);
@@ -4055,7 +3546,7 @@
               target.progress[it.id] = {
                 status: 'approved',
                 date: today,
-                note: `批量匯入自動批核（${badge.name}）`
+                note: `Excel 批量匯入自動批核（${badge.name}）`
               };
             }
           });
@@ -4065,131 +3556,29 @@
       state.pendingBulkMembers = [];
       saveState();
       closeModal();
-      showToast(`批量匯入完成！新增 ${added} 位、更新 ${updated} 位隊員`, 'success');
+      showToast(`Excel 批量匯入完成！新增 ${added} 位、更新 ${updated} 位隊員`, 'success');
       renderApp();
     }
 
-    function resetMemberPassword(memberId) {
-      const m = state.members.find(x => x.id === memberId);
-      if (!m) return;
-      if (!m.passHash) {
-        showToast(`「${m.name}」目前尚未設定個人密碼`, 'info');
-        return;
-      }
-      openModal(`
-        <div class="p-6 text-center">
-          <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl mx-auto mb-3">
-            <i class="fa-solid fa-key"></i>
-          </div>
-          <h3 class="text-lg font-black text-slate-900 mb-1.5">重設「${escapeHtml(m.name)}」的個人密碼？</h3>
-          <p class="text-xs text-slate-500 mb-5">重設後，隊員下次只需輸入中文姓名即可登入，並重新設定新密碼。</p>
-          <div class="flex justify-center gap-2">
-            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
-            <button onclick="confirmResetMemberPassword('${m.id}')" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white">確認重設</button>
-          </div>
-        </div>
-      `, 'max-w-sm');
-    }
-
-    function confirmResetMemberPassword(memberId) {
-      const m = state.members.find(x => x.id === memberId);
-      if (!m) return;
-      delete m.passHash;
-      saveState();
-      closeModal();
-      showToast(`已重設「${m.name}」的密碼！`, 'success');
+    function resetRosterFilters() {
+      state.rosterSectionFilter = 'all';
+      state.rosterPatrolFilter = 'all';
+      state.rosterJoinYearFilter = 'all';
+      state.rosterSearch = '';
       renderApp();
     }
 
-    function renderRankHistoryEditorList() {
-      const listEl = document.getElementById('mf-rank-history-list');
-      if (!listEl) return;
-      const arr = state.editingRankHistory || [];
-      if (arr.length === 0) {
-        listEl.innerHTML = '<div class="text-xs text-slate-400 py-2 text-center">暫無歷史職級紀錄，儲存時會自動建立初始紀錄。</div>';
-        return;
-      }
-      listEl.innerHTML = arr.map((item, idx) => `
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
-          <div class="min-w-0 flex-1">
-            <span class="font-mono font-bold text-bgca-blue mr-1.5">${escapeHtml(item.date)}</span>
-            <span class="font-extrabold text-slate-800 mr-1.5">${escapeHtml(item.rank)}</span>
-            ${item.note ? `<span class="text-slate-500">（${escapeHtml(item.note)}）</span>` : ''}
-          </div>
-          <button type="button" onclick="removeEditingRankHistory(${idx})" class="text-slate-400 hover:text-rose-500 p-1 shrink-0" title="刪除此紀錄">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
-        </div>
-      `).join('');
-    }
-
-    function addEditingRankHistory() {
-      const dateVal = document.getElementById('mf-rh-date')?.value.trim() || new Date().toISOString().slice(0, 7);
-      const rankVal = document.getElementById('mf-rh-rank')?.value.trim();
-      const noteVal = document.getElementById('mf-rh-note')?.value.trim() || '';
-      if (!rankVal) {
-        showToast('請輸入要紀錄嘅職級名稱', 'warning');
-        return;
-      }
-      state.editingRankHistory.push({ date: dateVal, rank: rankVal, note: noteVal });
-      state.editingRankHistory.sort((a, b) => a.date.localeCompare(b.date));
-      const latest = state.editingRankHistory[state.editingRankHistory.length - 1];
-      const rankInput = document.getElementById('mf-rank');
-      if (rankInput && latest) rankInput.value = latest.rank;
-
-      document.getElementById('mf-rh-rank').value = '';
-      document.getElementById('mf-rh-note').value = '';
-      renderRankHistoryEditorList();
-    }
-
-    function removeEditingRankHistory(index) {
-      state.editingRankHistory.splice(index, 1);
-      renderRankHistoryEditorList();
-    }
-
-    function openMemberFormModal(memberId) {
-      const m = memberId ? state.members.find(x => x.id === memberId) : null;
-      const isEdit = Boolean(m);
-      state.editingRankHistory = m && Array.isArray(m.rankHistory)
-        ? m.rankHistory.map(r => ({ ...r }))
-        : [];
-      const currentMonthStr = new Date().toISOString().slice(0, 7);
-
+    // =========================================================================
+    // 11B. BULK MEMBER CSV IMPORT / EXPORT (WITH EXCEL SAMPLE & AUTO-APPROVAL)
+    // =========================================================================
+    function openBulkMemberModal() {
+      state.pendingBulkMembers = [];
       openModal(`
         <div class="p-6 max-h-[88vh] overflow-y-auto">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-black text-slate-900">${isEdit ? '編輯隊員資料' : '新增 1201 旅隊員'}</h3>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-          <form onsubmit="saveMemberForm(event, '${memberId || ''}')" class="space-y-3.5">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">隊員姓名 *</label>
-                <input id="mf-name" required type="text" value="${escapeHtml(m?.name || '')}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">所屬支部 *</label>
-                <select id="mf-section" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                  <option value="scout" ${(!m || m.section === 'scout') ? 'selected' : ''}>童軍支部</option>
-                  <option value="venture" ${m?.section === 'venture' ? 'selected' : ''}>深資童軍支部</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">小隊 / 組別</label>
-                <input id="mf-patrol" type="text" value="${escapeHtml(m?.patrol || '雄鷹小隊')}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">現任職級（修改將自動寫入歷程）</label>
-                <input id="mf-rank" type="text" value="${escapeHtml(m?.rank || '隊員')}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-            </div>
+          <div class="flex items-center justify-between mb-3">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">入旅年份（選填，可留空日後再補填）</label>
-              <input id="mf-joinyear" type="number" min="2010" max="2035" value="${m?.joinYear ?? ''}" placeholder="可留空，先新增隊員姓名再補填" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <label class="block text-xs font-bold text-slate-700 mb-1">入旅年份（選填，可稍後再補）</label>
+              <input id="mf-joinyear" type="number" min="2010" max="2035" placeholder="例如：2025（可留空稍後補充）" value="${m?.joinYear || ''}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1.5">所屬活躍學年（可複選）</label>
@@ -4240,8 +3629,7 @@
       const patrol = document.getElementById('mf-patrol').value.trim() || '未分組';
       const rank = document.getElementById('mf-rank').value.trim() || '隊員';
       const rawJoinYear = document.getElementById('mf-joinyear').value.trim();
-      const parsedJoinYear = rawJoinYear ? parseInt(rawJoinYear, 10) : null;
-      const joinYear = Number.isFinite(parsedJoinYear) ? parsedJoinYear : null;
+      const joinYear = rawJoinYear ? (parseInt(rawJoinYear, 10) || '') : '';
       const academicYears = Array.from(document.querySelectorAll('input[name="mf-ay"]:checked')).map(cb => cb.value);
       if (academicYears.length === 0) academicYears.push(ACADEMIC_YEARS[0]);
 
@@ -4263,10 +3651,10 @@
           m.academicYears = academicYears;
           m.rankHistory = historyCopy;
         }
-        showToast(`已更新隊員「${name}」資料及職級歷程`, 'success');
+        showToast(`已更新隊員「${name}」資料`, 'success');
       } else {
         if (historyCopy.length === 0) {
-          historyCopy.push({ date: joinYear ? `${joinYear}-09` : todayMonth, rank: rank, note: '入旅初始職級' });
+          historyCopy.push({ date: joinYear ? `${joinYear}-09` : todayMonth, rank: rank, note: '初始職級紀錄' });
         }
         const prefix = section === 'scout' ? 'S1201-' : 'V1201-';
         const existingNums = state.members
@@ -4509,7 +3897,7 @@
                   <span class="text-xs font-bold text-slate-500">${escapeHtml(m.patrol)}・${escapeHtml(m.rank)}</span>
                 </div>
                 <div class="text-[11px] text-slate-400 mt-0.5">
-                  編號：${m.id}・入旅年份：${m.joinYear ? `${m.joinYear} 年` : '待補充'}・總進度：<strong class="text-bgca-blue">${stats.approved}/${stats.total} 項 (${stats.percent}%)</strong>
+                  編號：${m.id}・入旅年份：${m.joinYear ? m.joinYear + ' 年' : '待補充'}・總進度：<strong class="text-bgca-blue">${stats.approved}/${stats.total} 項 (${stats.percent}%)</strong>
                 </div>
               </div>
             </div>
@@ -4627,10 +4015,7 @@
 
     function renderAdminAnnouncements() {
       return `
-        <div class="flex justify-end gap-2 mb-4">
-          <button onclick="openPdfImportModal()" class="px-4 py-2 rounded-xl bg-bgca-orange hover:bg-bgca-orangeDark text-white text-xs font-extrabold shadow-sm">
-            <i class="fa-solid fa-file-excel mr-1.5"></i>匯入 Excel 通告
-          </button>
+        <div class="flex justify-end mb-4">
           <button onclick="openAnnouncementModal()" class="px-4 py-2 rounded-xl bg-bgca-blue hover:bg-bgca-blueDark text-white text-xs font-extrabold shadow-sm">
             <i class="fa-solid fa-plus mr-1.5"></i>發佈新通告
           </button>
@@ -4639,9 +4024,8 @@
           ${state.announcements.map(ann => `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-start justify-between gap-4">
               <div>
-                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                <div class="flex items-center gap-2 mb-1">
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">${escapeHtml(ann.tag)}</span>
-                  ${Array.isArray(ann.scheduleItems) && ann.scheduleItems.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-bgca-greenLight text-bgca-greenDark">排程表格 (${ann.scheduleItems.length}項)</span>` : ''}
                   <span class="text-xs text-slate-400">${escapeHtml(ann.date)}・${escapeHtml(ann.author)}</span>
                 </div>
                 <div class="text-sm font-black text-slate-900">${escapeHtml(ann.title)}</div>
