@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout1201-hub-v1';
+const CACHE_NAME = 'scout1201-hub-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',
