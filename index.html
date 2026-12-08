@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>1201Hub</title>
   <meta name="description" content="1201Hub" />
+  <!-- Browser Tab Favicon & Mobile Web App (PWA) Icons -->
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="shortcut icon" href="./favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#005BAC" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="1201Hub" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Awesome 6 -->
@@ -120,6 +130,10 @@
 
         <!-- Role Status / Login Switcher -->
         <div class="flex items-center gap-2 shrink-0">
+          <button id="header-install-app-btn" onclick="handleInstallAppClick()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-bgca-blue hover:text-white hover:border-bgca-blue text-bgca-blue text-xs font-extrabold transition" title="安裝 1201Hub 到手機或電腦桌面">
+            <i class="fa-solid fa-mobile-screen-button"></i>
+            <span id="header-install-app-label" class="hidden md:inline">安裝 App</span>
+          </button>
           <button onclick="openAuthModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-bgca-blueLight hover:border-bgca-blue transition text-left">
             <div id="header-avatar" class="w-8 h-8 rounded-full bg-slate-400 text-white flex items-center justify-center font-bold text-xs shrink-0">
               <i class="fa-solid fa-right-to-bracket"></i>
@@ -172,6 +186,9 @@
         <span>香港童軍九龍第1201旅</span>
       </div>
       <div class="flex flex-wrap items-center gap-4">
+        <button type="button" onclick="openInstallAppModal()" class="hover:text-bgca-orange font-semibold flex items-center gap-1">
+          <i class="fa-solid fa-mobile-screen-button"></i><span>安裝手機 Web App</span>
+        </button>
         <a href="https://scoutsinfohub.org.hk/scout-training-scheme#ts_tab_cover" target="_blank" rel="noopener" class="hover:text-bgca-green font-semibold flex items-center gap-1">
           <i class="fa-solid fa-arrow-up-right-from-square"></i><span>童軍訓練綱要</span>
         </a>
@@ -3417,6 +3434,7 @@
         activityBadgeSearch: '',
         memberProfGroupFilter: 'all',
         showTransitionGuide: false,
+        showPwaGuide: false,
         toolboxSubView: 'catalog', // 'catalog' | 'favorites' | 'leaderboard'
         toolboxCategoryFilter: 'all',
         toolboxSectionFilter: 'all',
@@ -3531,8 +3549,8 @@
 
     function saveState() {
       try {
-        // Never persist login session, demo profiles, or transient crawler state in main localStorage
-        const { currentUser, demoMembers, pendingImportEvents, pendingBulkMembers, editingRankHistory, krNotices, crawledTools, krSyncStatus, krLastSyncedAt, ...toSave } = state;
+        // Never persist login session, demo profiles, UI toggles, or transient crawler state in main localStorage
+        const { currentUser, demoMembers, pendingImportEvents, pendingBulkMembers, editingRankHistory, krNotices, crawledTools, krSyncStatus, krLastSyncedAt, showPwaGuide, ...toSave } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       } catch (err) {
         console.warn('LocalStorage save failed:', err);
@@ -4119,6 +4137,7 @@
         avatarEl.className = 'w-8 h-8 rounded-full bg-slate-400 text-white flex items-center justify-center font-bold text-xs shrink-0';
         avatarEl.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i>';
       }
+      if (typeof updatePwaHeaderButton === 'function') updatePwaHeaderButton();
     }
 
     function openAuthModal() {
@@ -4663,6 +4682,10 @@
             <!-- Auto-Crawled Kowloon Region Notices Card -->
             ${renderKrScoutNoticeCard()}
           </div>
+        </div>
+
+        <div class="mt-6">
+          ${renderPwaInstallGuideCard()}
         </div>
       `;
     }
@@ -7082,6 +7105,10 @@
             }).join('')}
           </div>
         `}
+
+        <div class="mt-6">
+          ${renderPwaInstallGuideCard()}
+        </div>
       `;
     }
 
@@ -10279,6 +10306,198 @@
     }
 
     // =========================================================================
+    // 11D. PWA SERVICE WORKER, 1-CLICK INSTALL & MOBILE WEB APP GUIDE
+    // =========================================================================
+    const APP_ICON_FALLBACK_URI = "data:image/jpeg;base64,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";
+    let deferredPwaPrompt = null;
+
+    function getAppIconImgHtml(sizeCls = 'w-12 h-12 rounded-2xl') {
+      const useFallbackOnly = typeof window !== 'undefined' && Boolean(window.__IS_PREVIEW_SANDBOX__);
+      const src = useFallbackOnly ? APP_ICON_FALLBACK_URI : './apple-touch-icon.png';
+      return `<img src="${src}" alt="1201Hub App 圖示" onerror="this.onerror=null;this.src=APP_ICON_FALLBACK_URI;" class="${sizeCls} object-cover shrink-0 border border-slate-200 shadow-xs" />`;
+    }
+
+    function isStandalonePwa() {
+      if (typeof window === 'undefined') return false;
+      return Boolean((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+    }
+
+    function getPwaEnvInfo() {
+      const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+      const isIos = /iPad|iPhone|iPod/.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      const isInAppBrowser = /WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua);
+      return { isIos, isAndroid, isInAppBrowser, canOneClick: Boolean(deferredPwaPrompt) };
+    }
+
+    function updatePwaHeaderButton() {
+      const btn = document.getElementById('header-install-app-btn');
+      const label = document.getElementById('header-install-app-label');
+      if (!btn) return;
+      if (isStandalonePwa()) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      if (label) {
+        label.textContent = deferredPwaPrompt ? '一鍵安裝 App' : '安裝 App';
+      }
+      btn.className = deferredPwaPrompt
+        ? 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-300 bg-bgca-greenLight hover:bg-bgca-green hover:text-white text-bgca-greenDark text-xs font-extrabold transition animate-pulse'
+        : 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-bgca-blue hover:text-white hover:border-bgca-blue text-bgca-blue text-xs font-extrabold transition';
+    }
+
+    function initPwaServiceWorker() {
+      if (typeof window === 'undefined') return;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        updatePwaHeaderButton();
+        renderApp();
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredPwaPrompt = null;
+        updatePwaHeaderButton();
+        showToast('已成功將 1201Hub 安裝到手機／電腦桌面！', 'success');
+        renderApp();
+      });
+      if ('serviceWorker' in navigator && !window.__IS_PREVIEW_SANDBOX__ && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker register skipped:', err);
+        });
+      }
+      updatePwaHeaderButton();
+    }
+
+    async function handleInstallAppClick() {
+      if (isStandalonePwa()) {
+        showToast('你已經使用 1201Hub 桌面版 App 開啟中！', 'info');
+        return;
+      }
+      if (deferredPwaPrompt) {
+        try {
+          deferredPwaPrompt.prompt();
+          const res = await deferredPwaPrompt.userChoice;
+          if (res && res.outcome === 'accepted') {
+            deferredPwaPrompt = null;
+            updatePwaHeaderButton();
+            closeModal();
+            showToast('正在把 1201Hub 安裝到主畫面...', 'success');
+            renderApp();
+            return;
+          }
+        } catch (err) {}
+      }
+      openInstallAppModal();
+    }
+
+    function openInExternalChromeAndroid() {
+      const target = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+      location.href = target;
+    }
+
+    function renderPwaInstallInnerHtml(isModal = false) {
+      const env = getPwaEnvInfo();
+      return `
+        <div class="${isModal ? 'space-y-4' : 'p-4 sm:p-5 space-y-4 bg-white'}">
+          <!-- App Preview + Smart 1-Click Action Strip -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="flex items-center gap-3">
+              ${getAppIconImgHtml('w-14 h-14 rounded-2xl')}
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-black text-slate-900">1201Hub（Web App）</span>
+                  <span class="px-2 py-0.5 rounded-full bg-bgca-blueLight text-bgca-blue text-[10px] font-extrabold">第1201旅專屬圖示</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">安裝後手機桌面會顯示第 1201 旅制服肩章圖示，全螢幕一按即開！</div>
+              </div>
+            </div>
+            ${env.canOneClick ? `
+              <button type="button" onclick="handleInstallAppClick()" class="shrink-0 px-4 py-2.5 rounded-xl bg-bgca-green hover:bg-bgca-greenDark text-white text-xs font-extrabold shadow-sm transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-bolt"></i> 立即一鍵安裝到桌面
+              </button>
+            ` : ''}
+          </div>
+
+          ${env.isInAppBrowser ? `
+            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-2">
+              <div class="font-black flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation text-bgca-orange"></i> 偵測到你正經由 WhatsApp／社交平台內置瀏覽器打開
+              </div>
+              <p class="leading-relaxed">為免無法加入主畫面，請先用手機正式瀏覽器開啟：${env.isAndroid ? '按下方按鈕可直接跳轉 Chrome 安裝！' : 'iPhone／iPad 請點擊右下角 <strong>Safari 圖示</strong> 轉用 Safari 開啟。'}</p>
+              ${env.isAndroid ? `
+                <button type="button" onclick="openInExternalChromeAndroid()" class="px-3.5 py-2 rounded-xl bg-bgca-orange hover:bg-bgca-orangeDark text-white text-xs font-extrabold transition inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> 一鍵跳轉 Chrome 瀏覽器安裝
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- iPhone / iPad (Safari) -->
+          <div class="space-y-1.5 text-xs text-slate-700">
+            <div class="font-black text-sm text-bgca-blue flex items-center gap-1.5">
+              <span>🍎</span> iPhone / iPad (Safari)
+            </div>
+            <ol class="space-y-1 pl-1 leading-relaxed">
+              <li>1. 點擊下方或上方的 <strong>「分享」</strong> 按鈕 <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-sky-50 border border-sky-200 text-bgca-blue text-[11px]"><i class="fa-solid fa-arrow-up-from-bracket"></i></span> <span class="text-[11px] text-slate-400">（蘋果系統規定必須由 Safari 手動加入，不可繞過）</span></li>
+              <li>2. 向下滑動，選擇 <strong>「加入主畫面」</strong> (Add to Home Screen) <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px]"><i class="fa-solid fa-plus"></i></span></li>
+              <li>3. 按右上角的 <strong>「加入」</strong>，桌面即會出現 <strong>1201Hub</strong> App！</li>
+            </ol>
+          </div>
+
+          <div class="border-t border-dashed border-slate-200"></div>
+
+          <!-- Android (Chrome / Edge) -->
+          <div class="space-y-1.5 text-xs text-slate-700">
+            <div class="font-black text-sm text-bgca-blue flex items-center gap-1.5">
+              <span>🤖</span> Android (Chrome / Edge)
+            </div>
+            <ol class="space-y-1 pl-1 leading-relaxed">
+              <li>1. 如上方出現 <strong>「⚡ 立即一鍵安裝到桌面」</strong> 綠色按鈕，直接按一下即可免選單安裝！</li>
+              <li>2. 或點擊右上角的 <strong>「選單」</strong>（三點）<span class="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px]"><i class="fa-solid fa-ellipsis-vertical"></i></span> ➔ 選擇 <strong>「安裝應用程式」</strong> 或 <strong>「加到主畫面」</strong> (Install app / Add to Home screen)</li>
+              <li>3. 按 <strong>「安裝 / 新增」</strong>，完成！</li>
+            </ol>
+          </div>
+
+          <div class="border-t border-dashed border-slate-200 pt-3 text-center text-[11px] text-slate-500 leading-relaxed">
+            💡 小貼士：加入主畫面會建立專屬 App 圖示方便隨時開啟；第一次開啟需要網絡，其後考章攻略與百寶箱會自動快取，離線亦可查閱。
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPwaInstallGuideCard() {
+      if (isStandalonePwa()) return '';
+      const isOpen = Boolean(state.showPwaGuide);
+      return `
+        <div class="rounded-2xl border border-sky-200 bg-white overflow-hidden shadow-xs">
+          <button type="button" onclick="state.showPwaGuide = !state.showPwaGuide; renderApp();" class="w-full px-4 py-3 bg-sky-50/90 hover:bg-sky-100/80 transition flex items-center justify-center gap-2 text-center">
+            <span class="text-xs sm:text-sm font-black text-bgca-blueDark">📱 點擊查看：如何將 1201Hub 安裝到 iPad / 手機桌面？</span>
+            ${deferredPwaPrompt ? '<span class="px-2 py-0.5 rounded-full bg-bgca-green text-white text-[10px] font-black shrink-0">⚡ 支援一鍵安裝</span>' : ''}
+            <i class="fa-solid fa-chevron-${isOpen ? 'up' : 'down'} text-[11px] text-bgca-blue shrink-0"></i>
+          </button>
+          ${isOpen ? `<div class="border-t border-sky-200/80 fade-in">${renderPwaInstallInnerHtml(false)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function openInstallAppModal() {
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base sm:text-lg font-black text-bgca-blueDark flex items-center gap-2">
+              <i class="fa-solid fa-mobile-screen-button text-bgca-blue"></i> 如何將 1201Hub 安裝到手機／iPad 桌面？
+            </h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          ${renderPwaInstallInnerHtml(true)}
+        </div>
+      `, 'max-w-lg');
+    }
+
+    // =========================================================================
     // 12. MAIN RENDER ENTRYPOINT
     // =========================================================================
     function renderApp() {
@@ -10296,6 +10515,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
+      initPwaServiceWorker();
       syncOfficialHkHolidays();
       syncKrScoutNotices();
       initFirebaseSync();
