@@ -1,78 +1,238 @@
 {
-  "updatedAt": "2026-12-06 08:00 HKT",
+  "updatedAt": "08/12/2026 10:26 HKT",
   "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
   "notices": [
     {
-      "date": "2026-12-03",
-      "title": "童軍龍舟章訓練班（2026年12月至2027年1月）",
-      "deadline": "2026-12-18",
-      "category": "海上活動組",
-      "targets": ["scout"],
+      "date": "01/12/2026",
+      "title": "童軍龍舟章訓練班",
+      "deadline": "19/12/2026",
+      "category": "訓練通告",
+      "targets": [
+        "scout"
+      ],
       "targetLabel": "童軍",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT82_26.pdf"
     },
     {
-      "date": "2026-12-02",
-      "title": "二級／三級童軍標準艇訓練班（艇工章・水手章銜接）",
-      "deadline": "2026-12-16",
-      "category": "海上活動組",
-      "targets": ["scout", "venture"],
+      "date": "01/12/2026",
+      "title": "二級童軍標準艇訓練班",
+      "deadline": "09/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
       "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT83_26.pdf"
     },
     {
-      "date": "2026-11-28",
-      "title": "九龍地域深資童軍貝雷議會及青年領袖交流日",
-      "deadline": "2026-12-14",
-      "category": "深資童軍支部",
-      "targets": ["venture"],
-      "targetLabel": "深資童軍",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
-    },
-    {
-      "date": "2026-11-26",
-      "title": "深資童軍消防訓練班（對接消防章及多元技能段章）",
-      "deadline": "2026-12-12",
-      "category": "專科及技能訓練",
-      "targets": ["venture"],
-      "targetLabel": "深資童軍",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
-    },
-    {
-      "date": "2026-11-24",
-      "title": "「九龍童里定向尋原味」地域城市定向比賽",
-      "deadline": "2026-12-11",
-      "category": "地域活動",
-      "targets": ["scout", "venture"],
+      "date": "01/12/2026",
+      "title": "三級童軍標準艇訓練班",
+      "deadline": "16/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
       "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT84_26.pdf"
     },
     {
-      "date": "2026-11-21",
+      "date": "01/12/2026",
+      "title": "海童軍領袖技能工作坊－機動艇駕駛",
+      "deadline": "18/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "venture"
+      ],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT85_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "九龍地域深資童軍貝雷議會－「深淵之上」沉浸式劇本密室逃脫",
+      "deadline": "31/12/2026",
+      "category": "訓練通告",
+      "targets": [
+        "venture"
+      ],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT86_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "深資童軍消防訓練班",
+      "deadline": "08/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "venture"
+      ],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT87_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "地域公布 (1/12/2026)",
+      "deadline": "",
+      "category": "行政通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KR15_26.pdf"
+    },
+    {
+      "date": "20/11/2026",
+      "title": "香港童軍 115周年慶祝活動「童里尋原味」文化探索計劃 ─ 九龍童里定向尋原味",
+      "deadline": "12/12/2026",
+      "category": "特別通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/SP09_26.pdf"
+    },
+    {
+      "date": "01/11/2026",
+      "title": "九龍地域11月份通告一覽",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/Summary_2026_11.pdf"
+    },
+    {
+      "date": "01/11/2026",
+      "title": "地域公布 (1/11/2026)",
+      "deadline": "",
+      "category": "行政通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/KR13_26.pdf"
+    },
+    {
+      "date": "01/11/2026",
+      "title": "第122屆童軍運動基本原則訓練班（單元1A及1B）（KT/75/26）",
+      "deadline": "27/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "venture"
+      ],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/KT75_26.pdf"
+    },
+    {
+      "date": "01/11/2026",
       "title": "第5屆高級航空活動章訓練班",
-      "deadline": "2026-12-09",
-      "category": "航空活動組",
-      "targets": ["scout", "venture"],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
-    },
-    {
-      "date": "2026-11-18",
-      "title": "童軍搜集章工作坊（興趣組專科徽章）",
-      "deadline": "2026-12-08",
-      "category": "童軍支部",
-      "targets": ["scout"],
+      "deadline": "28/01/2027",
+      "category": "訓練通告",
+      "targets": [
+        "scout"
+      ],
       "targetLabel": "童軍",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+      "url": "https://krscout.org/wp-content/uploads/2026/11/KT79_26.pdf"
     },
     {
-      "date": "2026-11-15",
-      "title": "童軍皮藝訓練班（興趣組／工藝專科銜接）",
-      "deadline": "2026-12-06",
-      "category": "青少年活動",
-      "targets": ["scout", "venture"],
+      "date": "01/11/2026",
+      "title": "大帆船體驗日",
+      "deadline": "01/12/2026",
+      "category": "訓練通告",
+      "targets": [
+        "venture"
+      ],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/KT80_26.pdf"
+    },
+    {
+      "date": "01/11/2026",
+      "title": "童軍、深資及樂行童軍皮藝訓練班",
+      "deadline": "29/01/2026",
+      "category": "訓練通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
       "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+      "url": "https://krscout.org/wp-content/uploads/2026/11/PRG25_26.pdf"
+    },
+    {
+      "date": "01/11/2026",
+      "title": "九龍地域集研會－童軍搜集章（興趣組）工作坊",
+      "deadline": "28/12/2026",
+      "category": "訓練通告",
+      "targets": [
+        "scout"
+      ],
+      "targetLabel": "童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/11/PRG26_26.pdf"
+    },
+    {
+      "date": "01/10/2026",
+      "title": "九龍地域10月份通告一覽",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/10/Summary_2026_10.pdf"
+    },
+    {
+      "date": "01/10/2026",
+      "title": "地域公布 (1/10/2026)",
+      "deadline": "",
+      "category": "行政通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/10/KR12_26.pdf"
+    },
+    {
+      "date": "01/10/2026",
+      "title": "九龍地域雙月刊第36卷第5期",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/10/Bulletin_R36i5_L.pdf"
+    },
+    {
+      "date": "01/09/2026",
+      "title": "九龍地域9月份通告一覽",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/09/Summary_2026_09.pdf"
+    },
+    {
+      "date": "01/09/2026",
+      "title": "地域公布 (1/9/2026)",
+      "deadline": "",
+      "category": "行政通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/09/KR11_26.pdf"
     }
   ],
   "crawledTools": [
@@ -81,7 +241,9 @@
       "title": "總會童軍專科徽章考驗綱要總覽（含 2026 新修訂專章）",
       "desc": "自動同步香港童軍總會最新四大組別專科徽章（興趣、技能、服務、教導組）及新推觀鳥章、抱石章、精神健康大使章官方考驗細則。",
       "category": "海空及專章資源",
-      "sections": ["scout"],
+      "sections": [
+        "scout"
+      ],
       "url": "https://scoutsinfohub.org.hk/scout-training-scheme#ts_tab_interest",
       "thumbTheme": "syllabus",
       "linkedBadgeHint": "自動同步：專科徽章官方考驗細則"
@@ -91,7 +253,10 @@
       "title": "總會海上及航空活動徽章考驗綱要專頁",
       "desc": "自動同步艇工章、水手章、水手長章、舵手章及初／中／高級航空活動章、空勤員章官方考驗要求與報考資格。",
       "category": "海空及專章資源",
-      "sections": ["scout", "venture"],
+      "sections": [
+        "scout",
+        "venture"
+      ],
       "url": "https://scoutsinfohub.org.hk/scout-training-scheme#ts_tab_sea",
       "thumbTheme": "sea",
       "linkedBadgeHint": "自動同步：海上及航空活動徽章"
