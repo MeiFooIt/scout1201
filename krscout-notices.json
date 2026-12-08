@@ -1,0 +1,100 @@
+{
+  "updatedAt": "2026-12-06 08:00 HKT",
+  "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
+  "notices": [
+    {
+      "date": "2026-12-03",
+      "title": "童軍龍舟章訓練班（2026年12月至2027年1月）",
+      "deadline": "2026-12-18",
+      "category": "海上活動組",
+      "targets": ["scout"],
+      "targetLabel": "童軍",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-12-02",
+      "title": "二級／三級童軍標準艇訓練班（艇工章・水手章銜接）",
+      "deadline": "2026-12-16",
+      "category": "海上活動組",
+      "targets": ["scout", "venture"],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-28",
+      "title": "九龍地域深資童軍貝雷議會及青年領袖交流日",
+      "deadline": "2026-12-14",
+      "category": "深資童軍支部",
+      "targets": ["venture"],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-26",
+      "title": "深資童軍消防訓練班（對接消防章及多元技能段章）",
+      "deadline": "2026-12-12",
+      "category": "專科及技能訓練",
+      "targets": ["venture"],
+      "targetLabel": "深資童軍",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-24",
+      "title": "「九龍童里定向尋原味」地域城市定向比賽",
+      "deadline": "2026-12-11",
+      "category": "地域活動",
+      "targets": ["scout", "venture"],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-21",
+      "title": "第5屆高級航空活動章訓練班",
+      "deadline": "2026-12-09",
+      "category": "航空活動組",
+      "targets": ["scout", "venture"],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-18",
+      "title": "童軍搜集章工作坊（興趣組專科徽章）",
+      "deadline": "2026-12-08",
+      "category": "童軍支部",
+      "targets": ["scout"],
+      "targetLabel": "童軍",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    },
+    {
+      "date": "2026-11-15",
+      "title": "童軍皮藝訓練班（興趣組／工藝專科銜接）",
+      "deadline": "2026-12-06",
+      "category": "青少年活動",
+      "targets": ["scout", "venture"],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
+    }
+  ],
+  "crawledTools": [
+    {
+      "id": "crawl_hkscout_prof_2026",
+      "title": "總會童軍專科徽章考驗綱要總覽（含 2026 新修訂專章）",
+      "desc": "自動同步香港童軍總會最新四大組別專科徽章（興趣、技能、服務、教導組）及新推觀鳥章、抱石章、精神健康大使章官方考驗細則。",
+      "category": "海空及專章資源",
+      "sections": ["scout"],
+      "url": "https://scoutsinfohub.org.hk/scout-training-scheme#ts_tab_interest",
+      "thumbTheme": "syllabus",
+      "linkedBadgeHint": "自動同步：專科徽章官方考驗細則"
+    },
+    {
+      "id": "crawl_hkscout_sea_air",
+      "title": "總會海上及航空活動徽章考驗綱要專頁",
+      "desc": "自動同步艇工章、水手章、水手長章、舵手章及初／中／高級航空活動章、空勤員章官方考驗要求與報考資格。",
+      "category": "海空及專章資源",
+      "sections": ["scout", "venture"],
+      "url": "https://scoutsinfohub.org.hk/scout-training-scheme#ts_tab_sea",
+      "thumbTheme": "sea",
+      "linkedBadgeHint": "自動同步：海上及航空活動徽章"
+    }
+  ]
+}
