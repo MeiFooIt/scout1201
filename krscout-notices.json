@@ -1,7 +1,19 @@
 {
-  "updatedAt": "08/12/2026 10:26 HKT",
+  "updatedAt": "09/12/2026 18:09 HKT",
   "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
   "notices": [
+    {
+      "date": "01/12/2026",
+      "title": "開心家庭運動2026-27－鄉郊歷史童樂遊",
+      "deadline": "05/02/2027",
+      "category": "特別通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/SP10_26.pdf"
+    },
     {
       "date": "01/12/2026",
       "title": "童軍龍舟章訓練班",
@@ -81,6 +93,18 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/12/KR15_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "拓展成員領袖家長親子活動－歷奇體驗",
+      "deadline": "04/01/2027",
+      "category": "發展與領袖資源通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/DEV03_26.pdf"
     },
     {
       "date": "20/11/2026",
@@ -209,30 +233,6 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/10/Bulletin_R36i5_L.pdf"
-    },
-    {
-      "date": "01/09/2026",
-      "title": "九龍地域9月份通告一覽",
-      "deadline": "",
-      "category": "地域總部 / 刊物",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/09/Summary_2026_09.pdf"
-    },
-    {
-      "date": "01/09/2026",
-      "title": "地域公布 (1/9/2026)",
-      "deadline": "",
-      "category": "行政通告",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/09/KR11_26.pdf"
     }
   ],
   "crawledTools": [
