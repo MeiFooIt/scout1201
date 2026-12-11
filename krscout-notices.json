@@ -1,5 +1,5 @@
 {
-  "updatedAt": "10/12/2026 21:29 HKT",
+  "updatedAt": "11/12/2026 22:00 HKT",
   "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
   "notices": [
     {
@@ -36,6 +36,18 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/12/KT83_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "「童」心創末來 – 海陸空嘉年華2026",
+      "deadline": "",
+      "category": "紅磡區",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/"
     },
     {
       "date": "01/12/2026",
@@ -221,18 +233,6 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/10/KR12_26.pdf"
-    },
-    {
-      "date": "01/10/2026",
-      "title": "九龍地域雙月刊第36卷第5期",
-      "deadline": "",
-      "category": "地域總部 / 刊物",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/10/Bulletin_R36i5_L.pdf"
     }
   ],
   "crawledTools": [
