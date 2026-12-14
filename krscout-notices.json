@@ -1,7 +1,19 @@
 {
-  "updatedAt": "13/12/2026 20:06 HKT",
+  "updatedAt": "14/12/2026 20:56 HKT",
   "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
   "notices": [
+    {
+      "date": "01/12/2026",
+      "title": "九龍地域12月份通告一覽",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/Summary_2026_12.pdf"
+    },
     {
       "date": "01/12/2026",
       "title": "開心家庭運動2026-27－鄉郊歷史童樂遊",
@@ -13,6 +25,30 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/12/SP10_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "賽馬會青年領袖獎章計劃第二期－家樂曲",
+      "deadline": "25/01/2027",
+      "category": "特別通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/SP11_26.pdf"
+    },
+    {
+      "date": "01/12/2026",
+      "title": "地域公布 (1/12/2026)",
+      "deadline": "",
+      "category": "行政通告",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KR15_26.pdf"
     },
     {
       "date": "01/12/2026",
@@ -96,15 +132,14 @@
     },
     {
       "date": "01/12/2026",
-      "title": "地域公布 (1/12/2026)",
-      "deadline": "",
-      "category": "行政通告",
+      "title": "第594屆童軍領導才訓練班",
+      "deadline": "04/01/2027",
+      "category": "訓練通告",
       "targets": [
-        "scout",
-        "venture"
+        "scout"
       ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/12/KR15_26.pdf"
+      "targetLabel": "童軍",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/KT91_26.pdf"
     },
     {
       "date": "01/12/2026",
@@ -198,41 +233,6 @@
       ],
       "targetLabel": "童軍・深資",
       "url": "https://krscout.org/wp-content/uploads/2026/11/PRG25_26.pdf"
-    },
-    {
-      "date": "01/11/2026",
-      "title": "九龍地域集研會－童軍搜集章（興趣組）工作坊",
-      "deadline": "28/12/2026",
-      "category": "訓練通告",
-      "targets": [
-        "scout"
-      ],
-      "targetLabel": "童軍",
-      "url": "https://krscout.org/wp-content/uploads/2026/11/PRG26_26.pdf"
-    },
-    {
-      "date": "01/10/2026",
-      "title": "九龍地域10月份通告一覽",
-      "deadline": "",
-      "category": "地域總部 / 刊物",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/10/Summary_2026_10.pdf"
-    },
-    {
-      "date": "01/10/2026",
-      "title": "地域公布 (1/10/2026)",
-      "deadline": "",
-      "category": "行政通告",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/10/KR12_26.pdf"
     }
   ],
   "crawledTools": [
