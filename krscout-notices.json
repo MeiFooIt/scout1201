@@ -1,5 +1,5 @@
 {
-  "updatedAt": "21/12/2026 12:29 HKT",
+  "updatedAt": "22/12/2026 13:51 HKT",
   "source": "https://krscout.org/%E9%80%9A%E5%91%8A%E5%8F%8A%E8%A1%A8%E6%A0%BC/",
   "notices": [
     {
@@ -154,6 +154,18 @@
       "url": "https://krscout.org/wp-content/uploads/2026/12/DEV03_26.pdf"
     },
     {
+      "date": "01/12/2026",
+      "title": "九龍地域雙月刊第36卷第6期",
+      "deadline": "",
+      "category": "地域總部 / 刊物",
+      "targets": [
+        "scout",
+        "venture"
+      ],
+      "targetLabel": "童軍・深資",
+      "url": "https://krscout.org/wp-content/uploads/2026/12/Bulletin_R36i6_L.pdf"
+    },
+    {
       "date": "20/11/2026",
       "title": "香港童軍 115周年慶祝活動「童里尋原味」文化探索計劃 ─ 九龍童里定向尋原味",
       "deadline": "12/12/2026",
@@ -221,18 +233,6 @@
       ],
       "targetLabel": "深資童軍",
       "url": "https://krscout.org/wp-content/uploads/2026/11/KT80_26.pdf"
-    },
-    {
-      "date": "01/11/2026",
-      "title": "童軍、深資及樂行童軍皮藝訓練班",
-      "deadline": "29/01/2026",
-      "category": "訓練通告",
-      "targets": [
-        "scout",
-        "venture"
-      ],
-      "targetLabel": "童軍・深資",
-      "url": "https://krscout.org/wp-content/uploads/2026/11/PRG25_26.pdf"
     }
   ],
   "crawledTools": [
